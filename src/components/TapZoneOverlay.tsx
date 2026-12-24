@@ -110,8 +110,8 @@ export function TapZoneOverlay({
             <span
               className={
                 isHint
-                  ? 'px-2.5 py-1 rounded-lg bg-black/65 text-[14px] font-semibold'
-                  : 'text-[12px] font-semibold leading-tight'
+                  ? 'px-3 py-1.5 rounded-lg bg-black/65 text-sm font-semibold'
+                  : 'text-xs font-semibold leading-tight'
               }
             >
               {TAP_ZONE_SHORT_LABELS[item.action]}
@@ -119,8 +119,8 @@ export function TapZoneOverlay({
             <span
               className={
                 isHint
-                  ? 'mt-1 px-1.5 py-0.5 rounded bg-black/50 text-[12px] tabular-nums'
-                  : 'mt-0.5 text-[11px] text-[var(--muted)] tabular-nums'
+                  ? 'mt-1.5 px-2 py-0.5 rounded bg-black/50 text-xs tabular-nums'
+                  : 'mt-0.5 text-xs text-[var(--muted)] tabular-nums'
               }
             >
               {item.width}%
@@ -132,9 +132,9 @@ export function TapZoneOverlay({
       {isHint && (
         <div
           className="fixed left-0 right-0 flex justify-center pointer-events-none"
-          style={{ bottom: 'calc(var(--safe-bottom) + 28px)' }}
+          style={{ bottom: 'calc(var(--safe-bottom) + 2rem)' }}
         >
-          <span className="rounded-lg bg-black/75 px-3.5 py-1.5 text-[12px] font-medium text-white">
+          <span className="rounded-lg bg-black/75 px-4 py-2 text-xs font-medium text-white">
             Tap anywhere to dismiss
           </span>
         </div>

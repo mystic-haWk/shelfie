@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#F7F7F5" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
@@ -30,12 +30,15 @@
       (function () {
         try {
           var raw = localStorage.getItem('shelfie-settings-v1');
-          var mode = raw ? JSON.parse(raw).state && JSON.parse(raw).state.uiTheme : 'system';
+          var st = raw ? JSON.parse(raw).state : null;
+          var mode = st && st.uiTheme ? st.uiTheme : 'system';
           var isDark =
             mode === 'dark' ||
             ((!mode || mode === 'system') &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (isDark) document.documentElement.classList.add('dark');
+          var uiScale = st && st.uiScale ? st.uiScale : 'default';
+          document.documentElement.setAttribute('data-ui-scale', uiScale);
         } catch (e) {}
       })();
     </script>

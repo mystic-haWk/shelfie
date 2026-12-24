@@ -32,10 +32,14 @@ export const BottomNav = memo(function BottomNav() {
               type="button"
               onClick={() => setActiveNav(id)}
               aria-current={isActive ? 'page' : undefined}
-              className="flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--accent)]"
+              className="flex min-h-[3.6rem] flex-col items-center justify-center gap-1 py-1.5 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--accent)]"
               style={{ color: isActive ? 'var(--accent)' : 'var(--muted)' }}
             >
-              <Icon size={21} strokeWidth={isActive ? 2.2 : 1.75} aria-hidden="true" />
+              <Icon
+                className="w-[1.45rem] h-[1.45rem] shrink-0"
+                strokeWidth={isActive ? 2.2 : 1.75}
+                aria-hidden="true"
+              />
               <span>{label}</span>
             </button>
           );

@@ -80,43 +80,43 @@ export function AppearanceSheet({
       aria-label="Appearance settings"
     >
       <div
-        className="w-full max-w-lg max-h-[68dvh] flex flex-col rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] anim-sheet ui-no-select"
-        style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}
+        className="w-full max-w-lg max-h-[70dvh] flex flex-col rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] anim-sheet ui-no-select"
+        style={{ paddingBottom: 'calc(var(--safe-bottom) + 0.75rem)' }}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-[var(--hairline)] shrink-0" />
+        <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-[var(--hairline)] shrink-0" />
 
         <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--hairline)] shrink-0">
-          <h2 className="text-[15px] font-semibold text-[var(--ink)]">Appearance</h2>
+          <h2 className="text-[1.125rem] font-semibold text-[var(--ink)]">Appearance</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close appearance settings"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center text-[var(--muted)]"
+            className="min-h-12 min-w-12 -mr-2 flex items-center justify-center text-[var(--muted)]"
           >
-            <X size={20} />
+            <X className="w-6 h-6" />
           </button>
         </div>
 
-        <div className="overflow-y-auto quiet-scroll px-4 py-4 space-y-5">
+        <div className="overflow-y-auto quiet-scroll px-4 py-4 space-y-6">
           {/* 1. Theme */}
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-[var(--muted)]">Theme</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <span className="text-sm font-medium text-[var(--muted)]">Theme</span>
               {settings.theme === 'auto' && (
-                <span className="text-[11px] text-[var(--muted)]">
+                <span className="text-xs text-[var(--muted)]">
                   Matching app ({autoResolved.label})
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2.5">
               {/* Auto (match app) */}
               <button
                 type="button"
                 onClick={() => onChange({ theme: 'auto' })}
                 aria-pressed={settings.theme === 'auto'}
-                className="relative min-h-[52px] rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+                className="relative min-h-[3.5rem] rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 text-xs font-medium"
                 style={{
                   backgroundColor: autoResolved.bg,
                   color: autoResolved.fg,
@@ -128,10 +128,10 @@ export function AppearanceSheet({
                     className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center bg-[var(--accent)] text-[var(--accent-ink)]"
                     aria-hidden="true"
                   >
-                    <Check size={10} strokeWidth={3} />
+                    <Check className="w-3 h-3" strokeWidth={3} />
                   </span>
                 )}
-                <span className="font-book text-sm leading-none">Aa</span>
+                <span className="font-book text-base leading-none">Aa</span>
                 <span>Auto</span>
               </button>
 
@@ -144,7 +144,7 @@ export function AppearanceSheet({
                     type="button"
                     onClick={() => onChange({ theme: id })}
                     aria-pressed={selected}
-                    className="relative min-h-[52px] rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+                    className="relative min-h-[3.5rem] rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 text-xs font-medium"
                     style={{
                       backgroundColor: t.bg,
                       color: t.fg,
@@ -156,10 +156,10 @@ export function AppearanceSheet({
                         className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center bg-[var(--accent)] text-[var(--accent-ink)]"
                         aria-hidden="true"
                       >
-                        <Check size={10} strokeWidth={3} />
+                        <Check className="w-3 h-3" strokeWidth={3} />
                       </span>
                     )}
-                    <span className="font-book text-sm leading-none">Aa</span>
+                    <span className="font-book text-base leading-none">Aa</span>
                     <span>{t.label}</span>
                   </button>
                 );
@@ -169,7 +169,7 @@ export function AppearanceSheet({
                 type="button"
                 onClick={() => onChange({ theme: 'custom' })}
                 aria-pressed={settings.theme === 'custom'}
-                className="relative min-h-[52px] rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+                className="relative min-h-[3.5rem] rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 text-xs font-medium"
                 style={{
                   backgroundColor: settings.customBg,
                   color: settings.customFg,
@@ -181,32 +181,32 @@ export function AppearanceSheet({
                     className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center bg-[var(--accent)] text-[var(--accent-ink)]"
                     aria-hidden="true"
                   >
-                    <Check size={10} strokeWidth={3} />
+                    <Check className="w-3 h-3" strokeWidth={3} />
                   </span>
                 )}
-                <span className="font-book text-sm leading-none">Aa</span>
+                <span className="font-book text-base leading-none">Aa</span>
                 <span>Custom</span>
               </button>
             </div>
 
             {settings.theme === 'custom' && (
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-3 min-h-[44px] text-xs text-[var(--ink)]">
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-3.5 min-h-[3.25rem] text-sm text-[var(--ink)]">
                   <span>Background</span>
                   <input
                     type="color"
                     value={settings.customBg}
                     onChange={(e) => onChange({ customBg: e.target.value })}
-                    className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0"
+                    className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent p-0"
                   />
                 </label>
-                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-3 min-h-[44px] text-xs text-[var(--ink)]">
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-3.5 min-h-[3.25rem] text-sm text-[var(--ink)]">
                   <span>Text</span>
                   <input
                     type="color"
                     value={settings.customFg}
                     onChange={(e) => onChange({ customFg: e.target.value })}
-                    className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0"
+                    className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent p-0"
                   />
                 </label>
               </div>
@@ -214,24 +214,24 @@ export function AppearanceSheet({
           </div>
 
           {hideTypography ? (
-            <p className="rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-3.5 py-2.5 text-xs text-[var(--muted)]">
+            <p className="rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--muted)]">
               {isPdf
                 ? 'Text options are not available for PDFs'
                 : 'Text options are not available for fixed-layout books'}
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* 2. Font size: A- / A+ + slider */}
               <div>
-                <div className="flex items-center justify-between text-xs mb-2">
+                <div className="flex items-center justify-between text-sm mb-2">
                   <span className="font-medium text-[var(--muted)]">Font size</span>
                   <span className="tabular-nums text-[var(--ink)]">{settings.fontSize} px</span>
                 </div>
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => onChange({ fontSize: Math.max(14, settings.fontSize - 1) })}
-                    className="min-h-[44px] min-w-[52px] rounded-xl border border-[var(--hairline)] bg-[var(--bg)] text-sm font-semibold text-[var(--ink)] shrink-0"
+                    className="min-h-12 min-w-[3.25rem] rounded-xl border border-[var(--hairline)] bg-[var(--bg)] text-base font-semibold text-[var(--ink)] shrink-0"
                     aria-label="Decrease font size"
                   >
                     A−
@@ -249,7 +249,7 @@ export function AppearanceSheet({
                   <button
                     type="button"
                     onClick={() => onChange({ fontSize: Math.min(32, settings.fontSize + 1) })}
-                    className="min-h-[44px] min-w-[52px] rounded-xl border border-[var(--hairline)] bg-[var(--bg)] text-base font-semibold text-[var(--ink)] shrink-0"
+                    className="min-h-12 min-w-[3.25rem] rounded-xl border border-[var(--hairline)] bg-[var(--bg)] text-lg font-semibold text-[var(--ink)] shrink-0"
                     aria-label="Increase font size"
                   >
                     A+
@@ -259,8 +259,8 @@ export function AppearanceSheet({
 
               {/* 3. Font family */}
               <div>
-                <div className="text-xs font-medium text-[var(--muted)] mb-2">Font family</div>
-                <div className="flex flex-col gap-1.5">
+                <div className="text-sm font-medium text-[var(--muted)] mb-2.5">Font family</div>
+                <div className="flex flex-col gap-2">
                   {READING_FONT_ORDER.map((id) => {
                     const active = settings.fontFamily === id;
                     const entry = FONT_STACKS[id];
@@ -270,7 +270,7 @@ export function AppearanceSheet({
                         type="button"
                         onClick={() => onChange({ fontFamily: id })}
                         aria-pressed={active}
-                        className="min-h-[46px] w-full rounded-xl border px-3.5 flex items-center justify-between text-left"
+                        className="min-h-[3.25rem] w-full rounded-xl border px-4 flex items-center justify-between gap-2 text-left"
                         style={{
                           fontFamily: entry.css,
                           borderColor: active ? 'var(--accent)' : 'var(--hairline)',
@@ -278,10 +278,12 @@ export function AppearanceSheet({
                           color: active ? 'var(--accent)' : 'var(--ink)',
                         }}
                       >
-                        <span className="text-[16px] font-medium leading-none">{entry.label}</span>
+                        <span className="text-base font-medium leading-none truncate">
+                          {entry.label}
+                        </span>
                         {active && (
                           <span
-                            className="text-[12px] font-normal"
+                            className="text-xs font-normal shrink-0"
                             style={{ fontFamily: 'var(--font-ui)' }}
                           >
                             Active
@@ -294,11 +296,13 @@ export function AppearanceSheet({
               </div>
 
               {/* 4. Line spacing, Letter spacing, Paragraph spacing */}
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
+                  <div className="flex items-center justify-between text-sm mb-1">
                     <span className="font-medium text-[var(--muted)]">Line spacing</span>
-                    <span className="tabular-nums text-[var(--ink)]">{settings.lineHeight.toFixed(2)}</span>
+                    <span className="tabular-nums text-[var(--ink)]">
+                      {settings.lineHeight.toFixed(2)}
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -313,7 +317,7 @@ export function AppearanceSheet({
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
+                  <div className="flex items-center justify-between text-sm mb-1">
                     <span className="font-medium text-[var(--muted)]">Letter spacing</span>
                     <span className="tabular-nums text-[var(--ink)]">
                       {settings.letterSpacing.toFixed(2)} em
@@ -332,7 +336,7 @@ export function AppearanceSheet({
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
+                  <div className="flex items-center justify-between text-sm mb-1">
                     <span className="font-medium text-[var(--muted)]">Paragraph spacing</span>
                     <span className="tabular-nums text-[var(--ink)]">
                       {settings.paragraphSpacing.toFixed(2)} em
@@ -353,7 +357,7 @@ export function AppearanceSheet({
 
               {/* 5. Margins */}
               <div>
-                <div className="flex items-center justify-between text-xs mb-1">
+                <div className="flex items-center justify-between text-sm mb-1">
                   <span className="font-medium text-[var(--muted)]">Margins</span>
                   <span className="tabular-nums text-[var(--ink)]">{settings.marginX} px</span>
                 </div>
@@ -371,7 +375,7 @@ export function AppearanceSheet({
 
               {/* 6. Text alignment: Left / Justify */}
               <div>
-                <div className="text-xs font-medium text-[var(--muted)] mb-2">Text alignment</div>
+                <div className="text-sm font-medium text-[var(--muted)] mb-2">Text alignment</div>
                 <div className="grid grid-cols-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-1">
                   {([false, true] as const).map((isJustify) => {
                     const active = settings.justify === isJustify;
@@ -381,7 +385,7 @@ export function AppearanceSheet({
                         type="button"
                         onClick={() => onChange({ justify: isJustify })}
                         aria-pressed={active}
-                        className="min-h-[40px] rounded-lg text-xs font-medium"
+                        className="min-h-12 rounded-lg text-sm font-medium"
                         style={{
                           backgroundColor: active ? 'var(--surface)' : 'transparent',
                           color: active ? 'var(--accent)' : 'var(--muted)',
@@ -395,13 +399,13 @@ export function AppearanceSheet({
               </div>
 
               {/* 7. Hyphenation toggle */}
-              <label className="flex items-center justify-between gap-3 min-h-[48px] px-1">
-                <span className="text-sm font-medium text-[var(--ink)]">Hyphenation</span>
+              <label className="flex items-center justify-between gap-3 min-h-[3.25rem] px-1">
+                <span className="text-base font-medium text-[var(--ink)]">Hyphenation</span>
                 <input
                   type="checkbox"
                   checked={settings.hyphenate}
                   onChange={(e) => onChange({ hyphenate: e.target.checked })}
-                  className="h-5 w-5 accent-[var(--accent)]"
+                  className="h-[1.375rem] w-[1.375rem] accent-[var(--accent)] shrink-0"
                 />
               </label>
             </div>
@@ -410,7 +414,7 @@ export function AppearanceSheet({
           {/* 8. Reading mode: Paginated / Scroll */}
           <div className="pt-2 border-t border-[var(--hairline)] space-y-4">
             <div>
-              <div className="text-xs font-medium text-[var(--muted)] mb-2">Reading mode</div>
+              <div className="text-sm font-medium text-[var(--muted)] mb-2">Reading mode</div>
               <div className="grid grid-cols-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-1">
                 {(['paginated', 'scrolled'] as const).map((flow) => {
                   const active = settings.flow === flow;
@@ -420,7 +424,7 @@ export function AppearanceSheet({
                       type="button"
                       onClick={() => onChange({ flow })}
                       aria-pressed={active}
-                      className="min-h-[40px] rounded-lg text-xs font-medium whitespace-nowrap"
+                      className="min-h-12 rounded-lg text-sm font-medium whitespace-nowrap"
                       style={{
                         backgroundColor: active ? 'var(--surface)' : 'transparent',
                         color: active ? 'var(--accent)' : 'var(--muted)',
@@ -436,7 +440,7 @@ export function AppearanceSheet({
             {/* 9. Page animation: None / Slide */}
             {!isPdf && (
               <div>
-                <div className="text-xs font-medium text-[var(--muted)] mb-2">Page animation</div>
+                <div className="text-sm font-medium text-[var(--muted)] mb-2">Page animation</div>
                 <div className="grid grid-cols-2 rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-1">
                   {(['none', 'slide'] as const).map((anim) => {
                     const active = settings.pageAnimation === anim;
@@ -446,7 +450,7 @@ export function AppearanceSheet({
                         type="button"
                         onClick={() => onChange({ pageAnimation: anim })}
                         aria-pressed={active}
-                        className="min-h-[40px] rounded-lg text-xs font-medium whitespace-nowrap"
+                        className="min-h-12 rounded-lg text-sm font-medium whitespace-nowrap"
                         style={{
                           backgroundColor: active ? 'var(--surface)' : 'transparent',
                           color: active ? 'var(--accent)' : 'var(--muted)',
@@ -464,7 +468,7 @@ export function AppearanceSheet({
           {/* 10. Brightness slider & Keep screen on toggle */}
           <div className="pt-2 border-t border-[var(--hairline)] space-y-3">
             <div>
-              <div className="flex items-center justify-between text-xs mb-1">
+              <div className="flex items-center justify-between text-sm mb-1">
                 <span className="font-medium text-[var(--muted)]">Brightness</span>
                 <span className="tabular-nums text-[var(--ink)]">
                   {Math.round(settings.brightness * 100)}%
@@ -482,10 +486,10 @@ export function AppearanceSheet({
               />
             </div>
 
-            <label className="flex items-center justify-between gap-3 min-h-[48px] px-1">
+            <label className="flex items-center justify-between gap-3 min-h-[3.25rem] px-1">
               <div>
-                <div className="text-sm font-medium text-[var(--ink)]">Keep screen on</div>
-                <div className="text-[11px] text-[var(--muted)]">
+                <div className="text-base font-medium text-[var(--ink)]">Keep screen on</div>
+                <div className="text-xs text-[var(--muted)]">
                   {wakeSupported
                     ? 'Prevents sleep while reading.'
                     : 'Not supported by this browser.'}
@@ -496,7 +500,7 @@ export function AppearanceSheet({
                 disabled={!wakeSupported}
                 checked={settings.keepScreenOn && wakeSupported}
                 onChange={(e) => onChange({ keepScreenOn: e.target.checked })}
-                className="h-5 w-5 accent-[var(--accent)]"
+                className="h-[1.375rem] w-[1.375rem] accent-[var(--accent)] shrink-0"
               />
             </label>
           </div>
@@ -506,9 +510,9 @@ export function AppearanceSheet({
             <button
               type="button"
               onClick={handleReset}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] text-sm font-medium text-[var(--ink)] flex items-center justify-center gap-2"
+              className="min-h-[3.25rem] w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] text-base font-medium text-[var(--ink)] flex items-center justify-center gap-2"
             >
-              <RotateCcw size={15} />
+              <RotateCcw className="w-[1.125rem] h-[1.125rem]" />
               <span>Reset to defaults</span>
             </button>
           </div>

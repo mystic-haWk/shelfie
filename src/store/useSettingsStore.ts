@@ -8,6 +8,7 @@ import {
   type SortOption,
   type TapZoneConfig,
   type TapZonePreset,
+  type UiScale,
   type UiThemeMode,
   type ViewMode,
 } from '../types';
@@ -99,6 +100,7 @@ function buildConfigForPreset(
 
 interface SettingsState {
   uiTheme: UiThemeMode;
+  uiScale: UiScale;
   amoledDark: boolean;
   tapZone: TapZonePreset;
   tapZoneConfig: TapZoneConfig;
@@ -109,6 +111,7 @@ interface SettingsState {
   readerSettings: ReaderSettings;
 
   setUiTheme: (theme: UiThemeMode) => void;
+  setUiScale: (scale: UiScale) => void;
   setAmoledDark: (enabled: boolean) => void;
   setTapZone: (preset: TapZonePreset) => void;
   applyTapZonePreset: (preset: Exclude<TapZonePreset, 'custom'>) => void;
@@ -126,6 +129,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
       uiTheme: 'system',
+      uiScale: 'default',
       amoledDark: true,
       tapZone: 'standard',
       tapZoneConfig: { ...DEFAULT_TAP_ZONE_CONFIG },
@@ -136,6 +140,7 @@ export const useSettingsStore = create<SettingsState>()(
       readerSettings: { ...DEFAULT_READER_SETTINGS },
 
       setUiTheme: (uiTheme) => set({ uiTheme }),
+      setUiScale: (uiScale) => set({ uiScale }),
       setAmoledDark: (amoledDark) => set({ amoledDark }),
       setTapZone: (tapZone) =>
         set((state) => {
@@ -196,6 +201,10 @@ export const useSettingsStore = create<SettingsState>()(
         }
         if (typeof state.amoledDark !== 'boolean') {
           state.amoledDark = true;
+        }
+        const validScales = new Set(['small', 'default', 'large', 'xlarge']);
+        if (!state.uiScale || !validScales.has(state.uiScale)) {
+          state.uiScale = 'default';
         }
         // Migrate pre-v4 default 'paper' to 'auto' so books follow the app's dark/light mode.
         // Manual selections made on v4+ (including 'paper') are preserved.

@@ -50,35 +50,32 @@ export function SearchView() {
       className="min-h-full bg-[var(--bg)] text-[var(--ink)]"
       style={{
         paddingTop: 'var(--safe-top)',
-        paddingBottom: 'calc(var(--safe-bottom) + 84px)',
+        paddingBottom: 'calc(var(--safe-bottom) + 5.5rem)',
       }}
     >
-      <header className="sticky top-0 z-20 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6 py-3">
+      <header className="sticky top-0 z-20 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6 py-3.5">
         <div className="mx-auto max-w-3xl">
-          <h1 className="font-book text-[24px] font-semibold leading-tight text-[var(--ink)] mb-2.5">
+          <h1 className="font-book text-[1.625rem] font-semibold leading-tight text-[var(--ink)] mb-3">
             Search
           </h1>
           <div className="relative">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-            />
+            <Search className="w-[1.35rem] h-[1.35rem] absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search titles, authors, highlights, notes"
+              placeholder="Search titles, authors, notes"
               autoFocus
-              className="allow-select w-full min-h-[44px] rounded-xl border border-[var(--hairline)] bg-[var(--surface)] pl-10 pr-10 text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+              className="allow-select w-full min-h-12 rounded-xl border border-[var(--hairline)] bg-[var(--surface)] pl-11 pr-11 text-base text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--muted)]"
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-[var(--muted)]"
               >
-                <X size={16} />
+                <X className="w-5 h-5" />
               </button>
             )}
           </div>
@@ -87,17 +84,17 @@ export function SearchView() {
 
       <main className="mx-auto max-w-3xl px-4 sm:px-6 pt-5 space-y-6">
         {books.length === 0 ? (
-          <p className="py-16 text-center text-sm text-[var(--muted)]">
+          <p className="py-16 text-center text-base text-[var(--muted)]">
             Add books to search titles, authors, and notes.
           </p>
         ) : (
           <>
             <section>
-              <h2 className="text-xs font-medium text-[var(--muted)] mb-2">
+              <h2 className="text-[1.125rem] font-semibold text-[var(--ink)] mb-2.5">
                 {needle ? `Books (${matchingBooks.length})` : 'On your shelf'}
               </h2>
               {matchingBooks.length === 0 ? (
-                <p className="py-4 text-sm text-[var(--muted)]">No matching books.</p>
+                <p className="py-4 text-base text-[var(--muted)]">No matching books.</p>
               ) : (
                 <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
                   {matchingBooks.map((book) => (
@@ -105,16 +102,16 @@ export function SearchView() {
                       key={book.id}
                       type="button"
                       onClick={() => openBook(book.id)}
-                      className="w-full py-3 flex items-center gap-3 text-left active:opacity-80"
+                      className="w-full min-h-[3.5rem] py-3.5 flex items-center gap-3.5 text-left active:opacity-80"
                     >
-                      <div className="w-10 shrink-0">
+                      <div className="w-12 shrink-0">
                         <CoverImage book={book} compact />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-book text-[15px] font-semibold text-[var(--ink)] truncate">
+                        <div className="font-book text-[0.9375rem] font-semibold text-[var(--ink)] line-clamp-2">
                           {book.title}
                         </div>
-                        <div className="text-xs text-[var(--muted)] truncate">
+                        <div className="mt-0.5 text-sm text-[var(--muted)] truncate">
                           {book.author} · {formatLabel(book.format)} · {formatPercent(book.progress)}
                         </div>
                       </div>
@@ -126,16 +123,19 @@ export function SearchView() {
 
             {highlights.length > 0 && (
               <section>
-                <h2 className="text-xs font-medium text-[var(--muted)] mb-2">
-                  {needle ? `Highlights & notes (${matchingHighlights.length})` : 'Recent highlights'}
+                <h2 className="text-[1.125rem] font-semibold text-[var(--ink)] mb-2.5">
+                  {needle
+                    ? `Highlights & notes (${matchingHighlights.length})`
+                    : 'Recent highlights'}
                 </h2>
                 {matchingHighlights.length === 0 ? (
-                  <p className="py-4 text-sm text-[var(--muted)]">No matching highlights.</p>
+                  <p className="py-4 text-base text-[var(--muted)]">No matching highlights.</p>
                 ) : (
                   <div className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
                     {matchingHighlights.map((hl) => {
                       const parent = bookMap.get(hl.bookId);
-                      const swatch = HIGHLIGHT_COLORS[hl.color]?.swatch ?? HIGHLIGHT_COLORS.amber.swatch;
+                      const swatch =
+                        HIGHLIGHT_COLORS[hl.color]?.swatch ?? HIGHLIGHT_COLORS.amber.swatch;
                       return (
                         <button
                           key={hl.id}
@@ -143,9 +143,9 @@ export function SearchView() {
                           onClick={() => {
                             if (parent) openBook(parent.id);
                           }}
-                          className="w-full py-3 text-left active:opacity-80"
+                          className="w-full min-h-[3.25rem] py-3.5 text-left active:opacity-80"
                         >
-                          <div className="flex items-center gap-2 text-[11px] text-[var(--muted)] mb-1">
+                          <div className="flex items-center gap-2 text-xs text-[var(--muted)] mb-1">
                             <span
                               className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: swatch }}
@@ -154,11 +154,11 @@ export function SearchView() {
                               {parent?.title ?? 'Book'}
                             </span>
                           </div>
-                          <p className="font-book text-sm leading-relaxed text-[var(--ink)] line-clamp-3">
+                          <p className="font-book text-base leading-relaxed text-[var(--ink)] line-clamp-3">
                             {hl.text}
                           </p>
                           {hl.note && (
-                            <p className="mt-1 text-xs text-[var(--muted)] line-clamp-2">
+                            <p className="mt-1 text-sm text-[var(--muted)] line-clamp-2">
                               Note: {hl.note}
                             </p>
                           )}

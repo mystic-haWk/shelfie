@@ -44,7 +44,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="min-h-[44px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+            className="min-h-12 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
           >
             Reload Shelfie
           </button>
@@ -65,6 +65,7 @@ function ViewFallback() {
 
 export default function App() {
   const uiTheme = useSettingsStore((s) => s.uiTheme);
+  const uiScale = useSettingsStore((s) => s.uiScale);
   const amoledDark = useSettingsStore((s) => s.amoledDark);
   const readerSettings = useSettingsStore((s) => s.readerSettings);
   const liteMode = useSettingsStore((s) => s.liteMode);
@@ -96,6 +97,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('lite-mode', liteMode);
   }, [liteMode]);
+
+  // Sync Interface size scale attribute on <html>
+  useEffect(() => {
+    document.documentElement.setAttribute('data-ui-scale', uiScale);
+  }, [uiScale]);
 
   // Check IndexedDB availability once on boot
   useEffect(() => {

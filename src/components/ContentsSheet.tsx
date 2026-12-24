@@ -68,20 +68,25 @@ export function ContentsSheet({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 anim-fade"
-      onClick={onClose}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Contents, bookmarks, and highlights"
     >
       <div
-        className="w-full max-w-lg h-[78dvh] flex flex-col rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] anim-sheet ui-no-select"
+        className="w-full max-w-lg h-[80dvh] flex flex-col rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] anim-sheet ui-no-select"
         style={{ paddingBottom: 'var(--safe-bottom)' }}
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-[var(--hairline)] shrink-0" />
+        <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-[var(--hairline)] shrink-0" />
 
-        <div className="flex items-center justify-between px-4 pt-2 pb-1 shrink-0">
-          <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-1 shrink-0">
+          <div className="flex items-center gap-1 overflow-x-auto quiet-scroll min-w-0">
             {(
               [
                 { id: 'toc', label: 'Contents' },
@@ -95,12 +100,12 @@ export function ContentsSheet({
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className="relative min-h-[44px] px-2.5 text-xs font-medium whitespace-nowrap"
+                  className="relative min-h-12 px-3 text-sm font-medium whitespace-nowrap shrink-0"
                   style={{ color: active ? 'var(--accent)' : 'var(--muted)' }}
                 >
                   {label}
                   {active && (
-                    <span className="absolute bottom-0 left-2.5 right-2.5 h-[2px] rounded-full bg-[var(--accent)]" />
+                    <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-[var(--accent)]" />
                   )}
                 </button>
               );
@@ -110,9 +115,9 @@ export function ContentsSheet({
             type="button"
             onClick={onClose}
             aria-label="Close contents"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center text-[var(--muted)]"
+            className="min-h-12 min-w-12 -mr-2 flex items-center justify-center text-[var(--muted)] shrink-0"
           >
-            <X size={20} />
+            <X className="w-6 h-6" />
           </button>
         </div>
 
@@ -120,7 +125,7 @@ export function ContentsSheet({
           {tab === 'toc' && (
             <>
               {flatToc.length === 0 ? (
-                <div className="py-14 px-6 text-center text-sm text-[var(--muted)]">
+                <div className="py-14 px-6 text-center text-base text-[var(--muted)]">
                   This book does not include a table of contents.
                 </div>
               ) : (
@@ -137,14 +142,14 @@ export function ContentsSheet({
                           onNavigate(item.href);
                           onClose();
                         }}
-                        className="w-full min-h-[48px] py-2.5 pr-4 flex items-center text-left text-sm active:bg-[var(--surface-alt)]"
+                        className="w-full min-h-[3.25rem] py-3 pr-4 flex items-center text-left text-base active:bg-[var(--surface-alt)]"
                         style={{
-                          paddingLeft: `${16 + Math.min(4, item.level) * 16}px`,
+                          paddingLeft: `${1 + Math.min(4, item.level) * 0.9}rem`,
                           color: isCurrent ? 'var(--accent)' : 'var(--ink)',
                           fontWeight: isCurrent ? 600 : item.level === 0 ? 500 : 400,
                         }}
                       >
-                        <span className="truncate">{item.label}</span>
+                        <span className="line-clamp-2">{item.label}</span>
                       </button>
                     );
                   })}
@@ -156,28 +161,25 @@ export function ContentsSheet({
           {tab === 'bookmarks' && (
             <>
               {bookmarks.length === 0 ? (
-                <div className="py-14 px-6 text-center text-sm text-[var(--muted)]">
+                <div className="py-14 px-6 text-center text-base text-[var(--muted)]">
                   Tap the bookmark icon while reading to save a spot.
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--hairline)]">
                   {bookmarks.map((bm) => (
-                    <div
-                      key={bm.id}
-                      className="flex items-center gap-2 px-4 py-2.5"
-                    >
+                    <div key={bm.id} className="flex items-center gap-2 px-4 py-2">
                       <button
                         type="button"
                         onClick={() => {
                           onNavigate(bm.locator);
                           onClose();
                         }}
-                        className="flex-1 min-w-0 min-h-[44px] text-left"
+                        className="flex-1 min-w-0 min-h-[3.25rem] py-1.5 text-left"
                       >
-                        <div className="text-sm font-medium text-[var(--ink)] truncate">
+                        <div className="text-base font-medium text-[var(--ink)] truncate">
                           {bm.label}
                         </div>
-                        <div className="text-xs text-[var(--muted)] tabular-nums">
+                        <div className="text-sm text-[var(--muted)] tabular-nums">
                           {formatPercent(bm.progress)} · {formatRelativeDate(bm.createdAt)}
                         </div>
                       </button>
@@ -185,9 +187,9 @@ export function ContentsSheet({
                         type="button"
                         onClick={() => onDeleteBookmark(bm.id)}
                         aria-label="Delete bookmark"
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--muted)]"
+                        className="min-h-12 min-w-12 -mr-2 flex items-center justify-center text-[var(--muted)] shrink-0"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 className="w-5 h-5" />
                       </button>
                     </div>
                   ))}
@@ -199,19 +201,20 @@ export function ContentsSheet({
           {tab === 'highlights' && (
             <>
               {highlights.length === 0 ? (
-                <div className="py-14 px-6 text-center text-sm text-[var(--muted)]">
+                <div className="py-14 px-6 text-center text-base text-[var(--muted)]">
                   Select any passage while reading to highlight it or add a note.
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--hairline)]">
                   {highlights.map((hl) => {
-                    const swatch = HIGHLIGHT_COLORS[hl.color]?.swatch ?? HIGHLIGHT_COLORS.amber.swatch;
+                    const swatch =
+                      HIGHLIGHT_COLORS[hl.color]?.swatch ?? HIGHLIGHT_COLORS.amber.swatch;
                     const isEditing = editingId === hl.id;
                     return (
-                      <div key={hl.id} className="px-4 py-3">
-                        <div className="flex items-start gap-2.5">
+                      <div key={hl.id} className="px-4 py-3.5">
+                        <div className="flex items-start gap-3">
                           <span
-                            className="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0"
+                            className="mt-2 w-3 h-3 rounded-full shrink-0"
                             style={{ backgroundColor: swatch }}
                           />
                           <button
@@ -222,7 +225,7 @@ export function ContentsSheet({
                             }}
                             className="flex-1 min-w-0 text-left"
                           >
-                            <p className="font-reading text-[14px] text-[var(--ink)] line-clamp-4">
+                            <p className="font-reading text-base text-[var(--ink)] line-clamp-4">
                               {hl.text}
                             </p>
                           </button>
@@ -230,27 +233,27 @@ export function ContentsSheet({
                             type="button"
                             onClick={() => onDeleteHighlight(hl)}
                             aria-label="Delete highlight"
-                            className="min-h-[38px] min-w-[38px] -mr-2 -mt-1 flex items-center justify-center text-[var(--muted)] shrink-0"
+                            className="min-h-11 min-w-11 -mr-2 -mt-1 flex items-center justify-center text-[var(--muted)] shrink-0"
                           >
-                            <Trash2 size={15} />
+                            <Trash2 className="w-5 h-5" />
                           </button>
                         </div>
 
                         {isEditing ? (
-                          <div className="mt-2 pl-5 flex flex-col gap-2">
+                          <div className="mt-2.5 pl-6 flex flex-col gap-2">
                             <textarea
                               value={noteDraft}
                               onChange={(e) => setNoteDraft(e.target.value)}
                               rows={2}
                               placeholder="Write a note…"
                               autoFocus
-                              className="allow-select w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] p-2 text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                             />
                             <div className="flex justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={() => setEditingId(null)}
-                                className="min-h-[36px] px-3 text-xs text-[var(--muted)]"
+                                className="min-h-11 px-3.5 text-sm text-[var(--muted)]"
                               >
                                 Cancel
                               </button>
@@ -260,15 +263,15 @@ export function ContentsSheet({
                                   onEditHighlightNote(hl, noteDraft.trim());
                                   setEditingId(null);
                                 }}
-                                className="min-h-[36px] px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-medium"
+                                className="min-h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
                               >
                                 Save
                               </button>
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-1.5 pl-5 flex items-center justify-between gap-2">
-                            <span className="text-xs text-[var(--muted)] truncate">
+                          <div className="mt-2 pl-6 flex items-center justify-between gap-2">
+                            <span className="text-sm text-[var(--muted)] truncate">
                               {hl.note || formatRelativeDate(hl.createdAt)}
                             </span>
                             <button
@@ -277,7 +280,7 @@ export function ContentsSheet({
                                 setEditingId(hl.id);
                                 setNoteDraft(hl.note);
                               }}
-                              className="min-h-[32px] px-2 text-xs font-medium text-[var(--accent)] shrink-0"
+                              className="min-h-11 px-2.5 text-sm font-medium text-[var(--accent)] shrink-0"
                             >
                               {hl.note ? 'Edit note' : 'Add note'}
                             </button>

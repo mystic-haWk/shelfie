@@ -482,14 +482,14 @@ export function ReaderView({ bookId }: ReaderViewProps) {
         className="fixed inset-0 z-40 flex flex-col items-center justify-center px-6 text-center bg-[var(--bg)] text-[var(--ink)]"
         style={{ paddingTop: 'var(--safe-top)', paddingBottom: 'var(--safe-bottom)' }}
       >
-        <p className="font-book text-lg font-semibold mb-2">Unable to open book</p>
-        <p className="text-sm text-[var(--muted)] max-w-sm leading-relaxed mb-6">
+        <p className="font-book text-xl font-semibold mb-2">Unable to open book</p>
+        <p className="text-base text-[var(--muted)] max-w-sm leading-relaxed mb-6">
           {loadError}
         </p>
         <button
           type="button"
           onClick={handleCloseReader}
-          className="min-h-[44px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+          className="min-h-12 px-6 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-base font-medium"
         >
           Back to library
         </button>
@@ -582,18 +582,18 @@ export function ReaderView({ bookId }: ReaderViewProps) {
           pointerEvents: barsVisible ? 'auto' : 'none',
         }}
       >
-        <div className="flex h-14 items-center gap-1 px-2">
+        <div className="flex h-[3.5rem] items-center gap-1 px-2">
           <button
             type="button"
             onClick={handleCloseReader}
             aria-label="Back to library"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
+            className="min-h-12 min-w-12 flex items-center justify-center rounded-xl shrink-0"
           >
-            <ArrowLeft size={21} />
+            <ArrowLeft className="w-[1.4rem] h-[1.4rem]" />
           </button>
 
           <div className="min-w-0 flex-1 pr-3 pl-1">
-            <div className="font-book text-[16px] font-medium truncate">
+            <div className="font-book text-[1.0625rem] font-medium truncate">
               {book?.title ?? ''}
             </div>
           </div>
@@ -617,7 +617,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
           pointerEvents: barsVisible ? 'auto' : 'none',
         }}
       >
-        <div className="px-4 pt-2 pb-1">
+        <div className="px-4 pt-2 pb-1.5">
           <input
             type="range"
             aria-label="Reading progress"
@@ -633,7 +633,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
             }}
           />
           <div
-            className="flex items-center justify-between gap-3 text-[12px] tabular-nums -mt-1 pb-1"
+            className="flex items-center justify-between gap-3 text-xs tabular-nums pb-0.5"
             style={{ color: readerTheme.muted }}
           >
             <span className="truncate">{locationLabel || 'Starting'}</span>
@@ -649,10 +649,10 @@ export function ReaderView({ bookId }: ReaderViewProps) {
             type="button"
             onClick={() => setShowContents(true)}
             aria-label="Contents"
-            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            className="min-h-[3.5rem] py-1.5 flex flex-col items-center justify-center gap-1 text-xs font-medium"
             style={{ color: readerTheme.fg }}
           >
-            <List size={19} />
+            <List className="w-[1.35rem] h-[1.35rem] shrink-0" />
             <span>Contents</span>
           </button>
 
@@ -660,10 +660,10 @@ export function ReaderView({ bookId }: ReaderViewProps) {
             type="button"
             onClick={() => setShowSearch(true)}
             aria-label="Search in book"
-            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            className="min-h-[3.5rem] py-1.5 flex flex-col items-center justify-center gap-1 text-xs font-medium"
             style={{ color: readerTheme.fg }}
           >
-            <Search size={19} />
+            <Search className="w-[1.35rem] h-[1.35rem] shrink-0" />
             <span>Search</span>
           </button>
 
@@ -671,10 +671,10 @@ export function ReaderView({ bookId }: ReaderViewProps) {
             type="button"
             onClick={() => setShowAppearance(true)}
             aria-label="Appearance settings"
-            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            className="min-h-[3.5rem] py-1.5 flex flex-col items-center justify-center gap-1 text-xs font-medium"
             style={{ color: readerTheme.fg }}
           >
-            <Type size={19} />
+            <Type className="w-[1.35rem] h-[1.35rem] shrink-0" />
             <span>Aa</span>
           </button>
 
@@ -682,10 +682,13 @@ export function ReaderView({ bookId }: ReaderViewProps) {
             type="button"
             onClick={handleToggleBookmark}
             aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
-            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            className="min-h-[3.5rem] py-1.5 flex flex-col items-center justify-center gap-1 text-xs font-medium"
             style={{ color: readerTheme.fg }}
           >
-            <Bookmark size={19} fill={isBookmarked ? 'currentColor' : 'none'} />
+            <Bookmark
+              className="w-[1.35rem] h-[1.35rem] shrink-0"
+              fill={isBookmarked ? 'currentColor' : 'none'}
+            />
             <span>{isBookmarked ? 'Saved' : 'Bookmark'}</span>
           </button>
         </div>
@@ -695,26 +698,26 @@ export function ReaderView({ bookId }: ReaderViewProps) {
       {selection && !noteComposer && (
         <div
           className="fixed left-3 right-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2 flex items-center justify-between gap-1 anim-toast ui-no-select"
-          style={{ bottom: 'calc(var(--safe-bottom) + 18px)' }}
+          style={{ bottom: 'calc(var(--safe-bottom) + 1.25rem)' }}
         >
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {(['amber', 'sage', 'sky', 'rose'] as HighlightColor[]).map((colorKey) => (
               <button
                 key={colorKey}
                 type="button"
                 aria-label={`Highlight ${HIGHLIGHT_COLORS[colorKey].label}`}
                 onClick={() => handleCreateHighlight(selection, colorKey)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-full"
               >
                 <span
-                  className="w-6 h-6 rounded-full border border-black/10"
+                  className="w-7 h-7 rounded-full border border-black/10"
                   style={{ backgroundColor: HIGHLIGHT_COLORS[colorKey].swatch }}
                 />
               </button>
             ))}
           </div>
 
-          <div className="h-6 w-[1px] bg-[var(--hairline)]" aria-hidden="true" />
+          <div className="h-7 w-[1px] bg-[var(--hairline)]" aria-hidden="true" />
 
           <button
             type="button"
@@ -722,18 +725,18 @@ export function ReaderView({ bookId }: ReaderViewProps) {
               setNoteComposer({ selection, color: 'amber', note: '' })
             }
             aria-label="Add note"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--ink)]"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-[var(--ink)]"
           >
-            <MessageSquare size={18} />
+            <MessageSquare className="w-[1.3rem] h-[1.3rem]" />
           </button>
 
           <button
             type="button"
             onClick={() => handleCopyText(selection.text)}
             aria-label="Copy selected text"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--ink)]"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-[var(--ink)]"
           >
-            <Copy size={18} />
+            <Copy className="w-[1.3rem] h-[1.3rem]" />
           </button>
         </div>
       )}
@@ -746,21 +749,21 @@ export function ReaderView({ bookId }: ReaderViewProps) {
         >
           <div
             className="w-full max-w-lg rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] p-4 anim-sheet"
-            style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}
+            style={{ paddingBottom: 'calc(var(--safe-bottom) + 1rem)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-semibold text-[var(--ink)]">Add note</span>
+              <span className="text-base font-semibold text-[var(--ink)]">Add note</span>
               <button
                 type="button"
                 onClick={() => setNoteComposer(null)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--muted)]"
+                className="min-h-11 min-w-11 -mr-2 flex items-center justify-center text-[var(--muted)]"
                 aria-label="Close note"
               >
-                <X size={18} />
+                <X className="w-6 h-6" />
               </button>
             </div>
-            <p className="font-reading text-[14px] text-[var(--muted)] line-clamp-3 mb-3">
+            <p className="font-reading text-sm text-[var(--muted)] line-clamp-3 mb-3">
               “{noteComposer.selection.text}”
             </p>
             <div className="flex items-center gap-2 mb-3">
@@ -769,13 +772,13 @@ export function ReaderView({ bookId }: ReaderViewProps) {
                   key={c}
                   type="button"
                   onClick={() => setNoteComposer((prev) => (prev ? { ...prev, color: c } : null))}
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full border-2"
+                  className="min-h-11 min-w-11 flex items-center justify-center rounded-full border-2"
                   style={{
                     borderColor: noteComposer.color === c ? 'var(--accent)' : 'transparent',
                   }}
                 >
                   <span
-                    className="w-5 h-5 rounded-full"
+                    className="w-6 h-6 rounded-full"
                     style={{ backgroundColor: HIGHLIGHT_COLORS[c].swatch }}
                   />
                 </button>
@@ -789,13 +792,13 @@ export function ReaderView({ bookId }: ReaderViewProps) {
               rows={3}
               placeholder="Write your thought…"
               autoFocus
-              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-base text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
             />
             <div className="mt-3 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setNoteComposer(null)}
-                className="min-h-[44px] px-4 text-sm text-[var(--muted)]"
+                className="min-h-12 px-4 text-sm text-[var(--muted)]"
               >
                 Cancel
               </button>
@@ -808,7 +811,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
                     noteComposer.note.trim()
                   )
                 }
-                className="min-h-[44px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+                className="min-h-12 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
               >
                 Save highlight
               </button>
@@ -825,7 +828,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
         >
           <div
             className="w-full max-w-lg rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] p-4 anim-sheet"
-            style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}
+            style={{ paddingBottom: 'calc(var(--safe-bottom) + 1rem)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
@@ -835,14 +838,14 @@ export function ReaderView({ bookId }: ReaderViewProps) {
                     key={c}
                     type="button"
                     onClick={() => handleChangeHighlightColor(activeHighlight, c)}
-                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full border-2"
+                    className="min-h-11 min-w-11 flex items-center justify-center rounded-full border-2"
                     style={{
                       borderColor: activeHighlight.color === c ? 'var(--accent)' : 'transparent',
                     }}
                     aria-label={`Change color to ${HIGHLIGHT_COLORS[c].label}`}
                   >
                     <span
-                      className="w-5 h-5 rounded-full"
+                      className="w-6 h-6 rounded-full"
                       style={{ backgroundColor: HIGHLIGHT_COLORS[c].swatch }}
                     />
                   </button>
@@ -852,12 +855,12 @@ export function ReaderView({ bookId }: ReaderViewProps) {
                 type="button"
                 onClick={() => handleDeleteHighlight(activeHighlight)}
                 aria-label="Delete highlight"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[var(--danger)]"
+                className="min-h-11 min-w-11 -mr-1 flex items-center justify-center text-[var(--danger)]"
               >
-                <Trash2 size={18} />
+                <Trash2 className="w-5 h-5" />
               </button>
             </div>
-            <p className="font-reading text-[14px] text-[var(--ink)] line-clamp-4 mb-3">
+            <p className="font-reading text-base text-[var(--ink)] line-clamp-4 mb-3">
               {activeHighlight.text}
             </p>
             <textarea
@@ -865,20 +868,20 @@ export function ReaderView({ bookId }: ReaderViewProps) {
               rows={2}
               placeholder="Add a note…"
               onBlur={(e) => handleEditHighlightNote(activeHighlight, e.target.value.trim())}
-              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-base text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
             />
             <div className="mt-3 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => handleCopyText(activeHighlight.text)}
-                className="min-h-[42px] px-4 rounded-xl border border-[var(--hairline)] text-sm text-[var(--ink)]"
+                className="min-h-12 px-4 rounded-xl border border-[var(--hairline)] text-sm text-[var(--ink)]"
               >
                 Copy
               </button>
               <button
                 type="button"
                 onClick={() => setActiveHighlight(null)}
-                className="min-h-[42px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+                className="min-h-12 px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
               >
                 Done
               </button>

@@ -2,6 +2,8 @@ export type BookFormat = 'epub' | 'mobi' | 'azw3' | 'pdf' | 'fb2' | 'cbz';
 
 export type UiThemeMode = 'system' | 'light' | 'dark';
 
+export type UiScale = 'small' | 'default' | 'large' | 'xlarge';
+
 export type ReaderThemeId = 'auto' | 'paper' | 'sepia' | 'dusk' | 'night' | 'custom';
 
 export type FontFamilyId =

@@ -121,14 +121,14 @@ export const CoverImage = memo(function CoverImage({
       <div className="my-auto py-1">
         <div
           className={`font-book font-semibold leading-tight break-words ${
-            compact ? 'text-[10px] line-clamp-3' : 'text-[13px] line-clamp-4'
+            compact ? 'text-xs line-clamp-3' : 'text-[0.9375rem] line-clamp-4'
           }`}
         >
           {book.title}
         </div>
         {!compact && book.author && (
           <div
-            className="mt-1.5 text-[10px] leading-snug line-clamp-2 opacity-75"
+            className="mt-1.5 text-xs leading-snug line-clamp-2 opacity-80"
             style={{ color: palette.ink }}
           >
             {book.author}
@@ -136,7 +136,7 @@ export const CoverImage = memo(function CoverImage({
         )}
       </div>
       <div
-        className={`text-[9px] tracking-wider opacity-65 ${compact ? 'hidden' : 'block'}`}
+        className={`text-xs tracking-wider opacity-75 ${compact ? 'hidden' : 'block'}`}
         style={{ color: palette.accent }}
       >
         {formatLabel(book.format)}
