@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#FAF7F2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14120F" media="(prefers-color-scheme: dark)" />
+    <title>Shelfie</title>
+    <meta
+      name="description"
+      content="A calm, fully local mobile-first ebook reader for EPUB, MOBI, AZW3, FB2, CBZ, and PDF files."
+    />
+    <meta property="og:title" content="Shelfie" />
+    <meta
+      property="og:description"
+      content="A calm, fully local mobile-first ebook reader for EPUB, MOBI, AZW3, FB2, CBZ, and PDF files."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('shelfie-settings-v1');
+          var mode = raw ? JSON.parse(raw).state && JSON.parse(raw).state.uiTheme : 'system';
+          var isDark =
+            mode === 'dark' ||
+            ((!mode || mode === 'system') &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

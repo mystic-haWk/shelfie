@@ -1,0 +1,6 @@
+{
+  "name": "Shelfie",
+  "description": "A calm, fully local mobile-first ebook reader for EPUB, MOBI, AZW3, FB2, CBZ, and PDF files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

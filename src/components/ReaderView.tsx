@@ -1,0 +1,776 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bookmark,
+  Copy,
+  List,
+  MessageSquare,
+  Search,
+  Trash2,
+  Type,
+  X,
+} from 'lucide-react';
+import {
+  deleteBookmark,
+  deleteHighlight,
+  getBook,
+  getBookBlob,
+  listBookmarks,
+  listHighlights,
+  saveBookmark,
+  saveHighlight,
+  updateBook,
+} from '../db/database';
+import { BookRenderer, type BookRendererHandle } from '../engine/BookRenderer';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { useUiStore } from '../store/useUiStore';
+import {
+  HIGHLIGHT_COLORS,
+  type BookmarkRecord,
+  type BookRecord,
+  type HighlightColor,
+  type HighlightRecord,
+  type ProgressPayload,
+  type SelectionPayload,
+  type TocItem,
+} from '../types';
+import { registerBackHandler } from '../utils/backHandler';
+import { createId, formatPercent, resolveReaderTheme } from '../utils/format';
+import { setWakeLockEnabled } from '../utils/wakeLock';
+import { AppearanceSheet } from './AppearanceSheet';
+import { ContentsSheet } from './ContentsSheet';
+import { InBookSearchSheet } from './InBookSearchSheet';
+
+interface ReaderViewProps {
+  bookId: string;
+}
+
+export function ReaderView({ bookId }: ReaderViewProps) {
+  const closeBook = useUiStore((s) => s.closeBook);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const bumpLibraryVersion = useUiStore((s) => s.bumpLibraryVersion);
+
+  const settings = useSettingsStore((s) => s.readerSettings);
+  const tapZone = useSettingsStore((s) => s.tapZone);
+  const updateReaderSettings = useSettingsStore((s) => s.updateReaderSettings);
+
+  const rendererRef = useRef<BookRendererHandle | null>(null);
+  const [book, setBook] = useState<BookRecord | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [barsVisible, setBarsVisible] = useState(false);
+
+  const [isFixedLayout, setIsFixedLayout] = useState(false);
+  const [toc, setToc] = useState<TocItem[]>([]);
+  const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
+  const [highlights, setHighlights] = useState<HighlightRecord[]>([]);
+
+  const [progress, setProgress] = useState(0);
+  const [locator, setLocator] = useState<string | null>(null);
+  const [locationLabel, setLocationLabel] = useState('');
+  const [chapterHref, setChapterHref] = useState<string | undefined>(undefined);
+
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [showContents, setShowContents] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+
+  const [selection, setSelection] = useState<SelectionPayload | null>(null);
+  const [noteComposer, setNoteComposer] = useState<{
+    selection: SelectionPayload;
+    color: HighlightColor;
+    note: string;
+  } | null>(null);
+  const [activeHighlight, setActiveHighlight] = useState<HighlightRecord | null>(null);
+
+  // Throttled progress persistence (max once per second)
+  const pendingProgressRef = useRef<ProgressPayload | null>(null);
+  const lastSaveRef = useRef<number>(0);
+  const saveTimerRef = useRef<number | null>(null);
+
+  const flushProgressSave = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const payload = pendingProgressRef.current;
+    if (!payload) return;
+    pendingProgressRef.current = null;
+    lastSaveRef.current = Date.now();
+    updateBook(bookId, {
+      progress: payload.progress,
+      locator: payload.locator,
+      currentLabel: payload.label,
+      lastOpenedAt: Date.now(),
+      isFinished: payload.progress >= 0.995,
+      ...(typeof payload.isFixedLayout === 'boolean'
+        ? { isFixedLayout: payload.isFixedLayout }
+        : {}),
+      ...(payload.pageCount ? { pageCount: payload.pageCount } : {}),
+    }).catch(() => {});
+  }, [bookId]);
+
+  const scheduleProgressSave = useCallback(
+    (payload: ProgressPayload) => {
+      pendingProgressRef.current = payload;
+      const elapsed = Date.now() - lastSaveRef.current;
+      if (elapsed >= 1000) {
+        flushProgressSave();
+      } else if (saveTimerRef.current === null) {
+        saveTimerRef.current = window.setTimeout(flushProgressSave, 1000 - elapsed);
+      }
+    },
+    [flushProgressSave]
+  );
+
+  // Load book metadata, blob, bookmarks, highlights
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      getBook(bookId),
+      getBookBlob(bookId),
+      listBookmarks(bookId),
+      listHighlights(bookId),
+    ])
+      .then(([b, fileBlob, bms, hls]) => {
+        if (!alive) return;
+        if (!b || !fileBlob) {
+          setLoadError('This book file could not be found in local storage.');
+          return;
+        }
+        setBook(b);
+        setBlob(fileBlob);
+        setIsFixedLayout(b.isFixedLayout);
+        setProgress(b.progress);
+        setLocator(b.locator);
+        setLocationLabel(b.currentLabel);
+        setBookmarks(bms);
+        setHighlights(hls);
+        updateBook(b.id, { lastOpenedAt: Date.now() }).catch(() => {});
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setLoadError(
+          `Could not open book: ${err instanceof Error ? err.message : String(err)}`
+        );
+      });
+
+    return () => {
+      alive = false;
+      flushProgressSave();
+      bumpLibraryVersion();
+    };
+  }, [bookId, flushProgressSave, bumpLibraryVersion]);
+
+  // Flush on pagehide / tab switch
+  useEffect(() => {
+    const onHide = () => flushProgressSave();
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, [flushProgressSave]);
+
+  // Wake Lock synced to keepScreenOn
+  useEffect(() => {
+    setWakeLockEnabled(settings.keepScreenOn);
+    return () => setWakeLockEnabled(false);
+  }, [settings.keepScreenOn]);
+
+  // Back navigation handler (priority 20: below sheets at 30)
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (noteComposer) {
+        setNoteComposer(null);
+        return true;
+      }
+      if (activeHighlight) {
+        setActiveHighlight(null);
+        return true;
+      }
+      if (selection) {
+        setSelection(null);
+        rendererRef.current?.deselect();
+        return true;
+      }
+      flushProgressSave();
+      closeBook();
+      return true;
+    }, 20);
+  }, [noteComposer, activeHighlight, selection, flushProgressSave, closeBook]);
+
+  const isBookmarked = useMemo(() => {
+    if (!locator) return false;
+    return bookmarks.some(
+      (b) => b.locator === locator || Math.abs(b.progress - progress) < 0.008
+    );
+  }, [bookmarks, locator, progress]);
+
+  const handleToggleBookmark = useCallback(async () => {
+    if (!locator) return;
+    const existing = bookmarks.find(
+      (b) => b.locator === locator || Math.abs(b.progress - progress) < 0.008
+    );
+    if (existing) {
+      await deleteBookmark(existing.id);
+      setBookmarks((prev) => prev.filter((b) => b.id !== existing.id));
+      pushToast('Bookmark removed', 'info');
+    } else {
+      const bm: BookmarkRecord = {
+        id: createId(),
+        bookId,
+        locator,
+        label: locationLabel || `${formatPercent(progress)}`,
+        progress,
+        createdAt: Date.now(),
+      };
+      await saveBookmark(bm);
+      setBookmarks((prev) => [...prev, bm].sort((a, b) => a.progress - b.progress));
+      pushToast('Bookmark saved', 'success');
+    }
+  }, [locator, bookmarks, progress, bookId, locationLabel, pushToast]);
+
+  const handleProgress = useCallback(
+    (payload: ProgressPayload) => {
+      setProgress(payload.progress);
+      setLocator(payload.locator);
+      setLocationLabel(payload.label);
+      if (payload.chapterHref !== undefined) setChapterHref(payload.chapterHref);
+      if (typeof payload.isFixedLayout === 'boolean') setIsFixedLayout(payload.isFixedLayout);
+      scheduleProgressSave(payload);
+    },
+    [scheduleProgressSave]
+  );
+
+  const handleTapZone = useCallback(
+    (xFraction: number) => {
+      if (selection || noteComposer || activeHighlight) {
+        setSelection(null);
+        setActiveHighlight(null);
+        rendererRef.current?.deselect();
+        return;
+      }
+
+      if (tapZone === 'right-next-only') {
+        if (xFraction > 0.72) rendererRef.current?.next().catch(() => {});
+        else setBarsVisible((v) => !v);
+        return;
+      }
+
+      const leftThreshold = 0.28;
+      const rightThreshold = 0.72;
+      if (xFraction < leftThreshold) {
+        if (tapZone === 'left-handed') rendererRef.current?.next().catch(() => {});
+        else rendererRef.current?.prev().catch(() => {});
+      } else if (xFraction > rightThreshold) {
+        if (tapZone === 'left-handed') rendererRef.current?.prev().catch(() => {});
+        else rendererRef.current?.next().catch(() => {});
+      } else {
+        setBarsVisible((v) => !v);
+      }
+    },
+    [tapZone, selection, noteComposer, activeHighlight]
+  );
+
+  const handleCreateHighlight = useCallback(
+    async (sel: SelectionPayload, color: HighlightColor, note = '') => {
+      const record: HighlightRecord = {
+        id: createId(),
+        bookId,
+        locator: sel.locator,
+        page: sel.page,
+        text: sel.text,
+        note,
+        color,
+        createdAt: Date.now(),
+      };
+      await saveHighlight(record);
+      setHighlights((prev) => [record, ...prev]);
+      rendererRef.current?.addHighlight(record);
+      rendererRef.current?.deselect();
+      setSelection(null);
+      setNoteComposer(null);
+      pushToast(note ? 'Highlight and note saved' : 'Highlight saved', 'success');
+    },
+    [bookId, pushToast]
+  );
+
+  const handleDeleteHighlight = useCallback(
+    async (hl: HighlightRecord) => {
+      await deleteHighlight(hl.id);
+      setHighlights((prev) => prev.filter((h) => h.id !== hl.id));
+      rendererRef.current?.removeHighlight(hl);
+      setActiveHighlight(null);
+      pushToast('Highlight removed', 'info');
+    },
+    [pushToast]
+  );
+
+  const handleEditHighlightNote = useCallback(
+    async (hl: HighlightRecord, note: string) => {
+      const updated: HighlightRecord = { ...hl, note };
+      await saveHighlight(updated);
+      setHighlights((prev) => prev.map((h) => (h.id === hl.id ? updated : h)));
+      setActiveHighlight((prev) => (prev && prev.id === hl.id ? updated : prev));
+    },
+    []
+  );
+
+  const handleChangeHighlightColor = useCallback(
+    async (hl: HighlightRecord, color: HighlightColor) => {
+      const updated: HighlightRecord = { ...hl, color };
+      await saveHighlight(updated);
+      setHighlights((prev) => prev.map((h) => (h.id === hl.id ? updated : h)));
+      rendererRef.current?.removeHighlight(hl);
+      rendererRef.current?.addHighlight(updated);
+      setActiveHighlight(updated);
+    },
+    []
+  );
+
+  const handleCopyText = useCallback(
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        pushToast('Copied to clipboard', 'success');
+      } catch {
+        pushToast('Could not copy text', 'error');
+      }
+      setSelection(null);
+      rendererRef.current?.deselect();
+    },
+    [pushToast]
+  );
+
+  const handleCloseReader = useCallback(() => {
+    flushProgressSave();
+    closeBook();
+  }, [flushProgressSave, closeBook]);
+
+  const handleReady = useCallback((info: { isFixedLayout: boolean; pageCount?: number }) => {
+    setIsFixedLayout(info.isFixedLayout);
+  }, []);
+
+  const readerTheme = resolveReaderTheme(settings);
+  const dimOpacity = Math.max(0, Math.min(0.7, 1 - settings.brightness));
+  const isPdf = book?.format === 'pdf';
+
+  if (loadError) {
+    return (
+      <div
+        className="fixed inset-0 z-40 flex flex-col items-center justify-center px-6 text-center bg-[var(--bg)] text-[var(--ink)]"
+        style={{ paddingTop: 'var(--safe-top)', paddingBottom: 'var(--safe-bottom)' }}
+      >
+        <p className="font-book text-lg font-semibold mb-2">Unable to open book</p>
+        <p className="text-sm text-[var(--muted)] max-w-sm leading-relaxed mb-6">
+          {loadError}
+        </p>
+        <button
+          type="button"
+          onClick={handleCloseReader}
+          className="min-h-[44px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+        >
+          Back to library
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-40 overflow-hidden"
+      style={{ backgroundColor: readerTheme.bg, color: readerTheme.fg }}
+    >
+      {/* Full-bleed reading canvas */}
+      <div
+        className="w-full h-full"
+        style={{
+          paddingTop: 'var(--safe-top)',
+          paddingBottom: 'var(--safe-bottom)',
+          paddingLeft: 'var(--safe-left)',
+          paddingRight: 'var(--safe-right)',
+        }}
+      >
+        {book && blob ? (
+          <BookRenderer
+            ref={rendererRef}
+            book={book}
+            blob={blob}
+            settings={settings}
+            highlights={highlights}
+            onProgress={handleProgress}
+            onSelect={setSelection}
+            onHighlightTap={setActiveHighlight}
+            onTocReady={setToc}
+            onTapZone={handleTapZone}
+            onReady={handleReady}
+            onError={setLoadError}
+          />
+        ) : (
+          <div
+            className="w-full h-full flex items-center justify-center text-sm"
+            style={{ color: readerTheme.muted }}
+          >
+            Opening book…
+          </div>
+        )}
+      </div>
+
+      {/* In-app brightness dim overlay */}
+      {dimOpacity > 0.01 && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-45 pointer-events-none bg-black"
+          style={{ opacity: dimOpacity }}
+        />
+      )}
+
+      {/* Top Reader Bar (hidden by default) */}
+      <header
+        className="fixed top-0 left-0 right-0 z-50 border-b bar-transition ui-no-select"
+        style={{
+          backgroundColor: readerTheme.bg,
+          borderColor: readerTheme.hairline,
+          color: readerTheme.fg,
+          paddingTop: 'var(--safe-top)',
+          paddingLeft: 'var(--safe-left)',
+          paddingRight: 'var(--safe-right)',
+          opacity: barsVisible ? 1 : 0,
+          transform: barsVisible ? 'translate3d(0,0,0)' : 'translate3d(0,-100%,0)',
+          pointerEvents: barsVisible ? 'auto' : 'none',
+        }}
+      >
+        <div className="flex h-14 items-center gap-1 px-2">
+          <button
+            type="button"
+            onClick={handleCloseReader}
+            aria-label="Back to library"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
+          >
+            <ArrowLeft size={21} />
+          </button>
+
+          <div className="min-w-0 flex-1 px-1">
+            <div className="font-book text-[15px] font-semibold truncate">
+              {book?.title ?? ''}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleBookmark}
+            aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
+            style={{ color: isBookmarked ? 'var(--accent)' : readerTheme.fg }}
+          >
+            <Bookmark size={20} fill={isBookmarked ? 'currentColor' : 'none'} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSearch(true)}
+            aria-label="Search in book"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
+          >
+            <Search size={20} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowContents(true)}
+            aria-label="Contents, bookmarks, and highlights"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
+          >
+            <List size={21} />
+          </button>
+        </div>
+      </header>
+
+      {/* Bottom Reader Bar (hidden by default) */}
+      <footer
+        className="fixed bottom-0 left-0 right-0 z-50 border-t bar-transition ui-no-select"
+        style={{
+          backgroundColor: readerTheme.bg,
+          borderColor: readerTheme.hairline,
+          color: readerTheme.fg,
+          paddingBottom: 'var(--safe-bottom)',
+          paddingLeft: 'var(--safe-left)',
+          paddingRight: 'var(--safe-right)',
+          opacity: barsVisible ? 1 : 0,
+          transform: barsVisible ? 'translate3d(0,0,0)' : 'translate3d(0,100%,0)',
+          pointerEvents: barsVisible ? 'auto' : 'none',
+        }}
+      >
+        <div className="px-4 pt-2 pb-2.5">
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              aria-label="Reading progress"
+              className="shelfie-range flex-1"
+              min={0}
+              max={1}
+              step={0.002}
+              value={progress}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                setProgress(v);
+                rendererRef.current?.goToFraction(v).catch(() => {});
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowAppearance(true)}
+              aria-label="Appearance settings"
+              className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-lg shrink-0"
+              style={{ color: readerTheme.fg }}
+            >
+              <Type size={20} />
+            </button>
+          </div>
+          <div
+            className="flex items-center justify-between gap-3 text-[11px] tabular-nums"
+            style={{ color: readerTheme.muted }}
+          >
+            <span className="truncate">{locationLabel || 'Starting'}</span>
+            <span className="shrink-0">{formatPercent(progress)}</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Text selection action bar */}
+      {selection && !noteComposer && (
+        <div
+          className="fixed left-3 right-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2 flex items-center justify-between gap-1 anim-toast ui-no-select"
+          style={{ bottom: 'calc(var(--safe-bottom) + 18px)' }}
+        >
+          <div className="flex items-center gap-1.5">
+            {(['amber', 'sage', 'sky', 'rose'] as HighlightColor[]).map((colorKey) => (
+              <button
+                key={colorKey}
+                type="button"
+                aria-label={`Highlight ${HIGHLIGHT_COLORS[colorKey].label}`}
+                onClick={() => handleCreateHighlight(selection, colorKey)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full"
+              >
+                <span
+                  className="w-6 h-6 rounded-full border border-black/10"
+                  style={{ backgroundColor: HIGHLIGHT_COLORS[colorKey].swatch }}
+                />
+              </button>
+            ))}
+          </div>
+
+          <div className="h-6 w-[1px] bg-[var(--hairline)]" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={() =>
+              setNoteComposer({ selection, color: 'amber', note: '' })
+            }
+            aria-label="Add note"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--ink)]"
+          >
+            <MessageSquare size={18} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleCopyText(selection.text)}
+            aria-label="Copy selected text"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--ink)]"
+          >
+            <Copy size={18} />
+          </button>
+        </div>
+      )}
+
+      {/* Note composer modal */}
+      {noteComposer && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 anim-fade"
+          onClick={() => setNoteComposer(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] p-4 anim-sheet"
+            style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-semibold text-[var(--ink)]">Add note</span>
+              <button
+                type="button"
+                onClick={() => setNoteComposer(null)}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--muted)]"
+                aria-label="Close note"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="font-book text-xs leading-relaxed text-[var(--muted)] line-clamp-3 mb-3">
+              “{noteComposer.selection.text}”
+            </p>
+            <div className="flex items-center gap-2 mb-3">
+              {(['amber', 'sage', 'sky', 'rose'] as HighlightColor[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setNoteComposer((prev) => (prev ? { ...prev, color: c } : null))}
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full border-2"
+                  style={{
+                    borderColor: noteComposer.color === c ? 'var(--accent)' : 'transparent',
+                  }}
+                >
+                  <span
+                    className="w-5 h-5 rounded-full"
+                    style={{ backgroundColor: HIGHLIGHT_COLORS[c].swatch }}
+                  />
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={noteComposer.note}
+              onChange={(e) =>
+                setNoteComposer((prev) => (prev ? { ...prev, note: e.target.value } : null))
+              }
+              rows={3}
+              placeholder="Write your thought…"
+              autoFocus
+              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setNoteComposer(null)}
+                className="min-h-[44px] px-4 text-sm text-[var(--muted)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCreateHighlight(
+                    noteComposer.selection,
+                    noteComposer.color,
+                    noteComposer.note.trim()
+                  )
+                }
+                className="min-h-[44px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+              >
+                Save highlight
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Existing highlight popover */}
+      {activeHighlight && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 anim-fade"
+          onClick={() => setActiveHighlight(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-2xl border-t border-[var(--hairline)] bg-[var(--surface)] p-4 anim-sheet"
+            style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5">
+                {(['amber', 'sage', 'sky', 'rose'] as HighlightColor[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => handleChangeHighlightColor(activeHighlight, c)}
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full border-2"
+                    style={{
+                      borderColor: activeHighlight.color === c ? 'var(--accent)' : 'transparent',
+                    }}
+                    aria-label={`Change color to ${HIGHLIGHT_COLORS[c].label}`}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-full"
+                      style={{ backgroundColor: HIGHLIGHT_COLORS[c].swatch }}
+                    />
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDeleteHighlight(activeHighlight)}
+                aria-label="Delete highlight"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[var(--danger)]"
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
+            <p className="font-book text-sm leading-relaxed text-[var(--ink)] line-clamp-4 mb-3">
+              {activeHighlight.text}
+            </p>
+            <textarea
+              defaultValue={activeHighlight.note}
+              rows={2}
+              placeholder="Add a note…"
+              onBlur={(e) => handleEditHighlightNote(activeHighlight, e.target.value.trim())}
+              className="allow-select w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] p-3 text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handleCopyText(activeHighlight.text)}
+                className="min-h-[42px] px-4 rounded-xl border border-[var(--hairline)] text-sm text-[var(--ink)]"
+              >
+                Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveHighlight(null)}
+                className="min-h-[42px] px-5 rounded-xl bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-medium"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Sheets */}
+      <AppearanceSheet
+        open={showAppearance}
+        onClose={() => setShowAppearance(false)}
+        settings={settings}
+        onChange={updateReaderSettings}
+        isPdf={Boolean(isPdf)}
+        isFixedLayout={isFixedLayout}
+      />
+
+      <ContentsSheet
+        open={showContents}
+        onClose={() => setShowContents(false)}
+        toc={toc}
+        currentChapterHref={chapterHref}
+        bookmarks={bookmarks}
+        highlights={highlights}
+        onNavigate={(target) => {
+          rendererRef.current?.goTo(target).catch(() => {});
+        }}
+        onDeleteBookmark={async (id) => {
+          await deleteBookmark(id);
+          setBookmarks((prev) => prev.filter((b) => b.id !== id));
+        }}
+        onDeleteHighlight={handleDeleteHighlight}
+        onEditHighlightNote={handleEditHighlightNote}
+      />
+
+      <InBookSearchSheet
+        open={showSearch}
+        onClose={() => setShowSearch(false)}
+        onRunSearch={(q, onUpdate, signal) =>
+          rendererRef.current
+            ? rendererRef.current.search(q, onUpdate, signal)
+            : Promise.resolve()
+        }
+        onClearSearch={() => rendererRef.current?.clearSearch()}
+        onJumpToResult={(target) => {
+          rendererRef.current?.goTo(target).catch(() => {});
+        }}
+      />
+    </div>
+  );
+}
