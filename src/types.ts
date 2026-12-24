@@ -2,7 +2,7 @@ export type BookFormat = 'epub' | 'mobi' | 'azw3' | 'pdf' | 'fb2' | 'cbz';
 
 export type UiThemeMode = 'system' | 'light' | 'dark';
 
-export type ReaderThemeId = 'paper' | 'sepia' | 'dusk' | 'night' | 'custom';
+export type ReaderThemeId = 'auto' | 'paper' | 'sepia' | 'dusk' | 'night' | 'custom';
 
 export type FontFamilyId =
   | 'literata'
@@ -17,7 +17,109 @@ export type PageAnimation = 'slide' | 'none';
 
 export type HighlightColor = 'amber' | 'sage' | 'sky' | 'rose';
 
-export type TapZonePreset = 'standard' | 'left-handed' | 'right-next-only';
+export type TapZonePreset =
+  | 'standard'
+  | 'left-handed'
+  | 'right-next-only'
+  | 'menu-only'
+  | 'custom';
+
+export type TapZoneAction =
+  | 'prev'
+  | 'next'
+  | 'menu'
+  | 'scroll-up'
+  | 'scroll-down'
+  | 'none';
+
+export interface TapZoneConfig {
+  preset: TapZonePreset;
+  leftWidth: number; // % (sliders 15..45; right-next-only preset uses 20/20/60)
+  rightWidth: number; // %
+  leftAction: TapZoneAction;
+  centerAction: TapZoneAction;
+  rightAction: TapZoneAction;
+  swipeEnabled: boolean;
+  invertZones: boolean;
+  showZonesBriefly: boolean;
+  volumeKeysEnabled: boolean;
+}
+
+export const TAP_ZONE_ACTION_LABELS: Record<TapZoneAction, string> = {
+  prev: 'Previous page',
+  next: 'Next page',
+  menu: 'Toggle menu',
+  'scroll-up': 'Scroll up',
+  'scroll-down': 'Scroll down',
+  none: 'Do nothing',
+};
+
+export const TAP_ZONE_SHORT_LABELS: Record<TapZoneAction, string> = {
+  prev: 'Back',
+  next: 'Next',
+  menu: 'Menu',
+  'scroll-up': 'Up',
+  'scroll-down': 'Down',
+  none: 'None',
+};
+
+export const TAP_ZONE_PRESETS: Record<
+  Exclude<TapZonePreset, 'custom'>,
+  Pick<TapZoneConfig, 'leftWidth' | 'rightWidth' | 'leftAction' | 'centerAction' | 'rightAction'> & {
+    label: string;
+    description: string;
+  }
+> = {
+  standard: {
+    label: 'Default (30 / 40 / 30)',
+    description: 'Left goes back, center opens menu, right advances.',
+    leftWidth: 30,
+    rightWidth: 30,
+    leftAction: 'prev',
+    centerAction: 'menu',
+    rightAction: 'next',
+  },
+  'left-handed': {
+    label: 'Left-handed (mirrored)',
+    description: 'Left advances, center opens menu, right goes back.',
+    leftWidth: 30,
+    rightWidth: 30,
+    leftAction: 'next',
+    centerAction: 'menu',
+    rightAction: 'prev',
+  },
+  'right-next-only': {
+    label: 'Tap right to go next',
+    description: 'Left 20% and center 20% toggle menu, right 60% advances.',
+    leftWidth: 20,
+    rightWidth: 60,
+    leftAction: 'menu',
+    centerAction: 'menu',
+    rightAction: 'next',
+  },
+  'menu-only': {
+    label: 'Menu only',
+    description: 'All taps toggle the menu; turn pages by swiping.',
+    leftWidth: 30,
+    rightWidth: 30,
+    leftAction: 'menu',
+    centerAction: 'menu',
+    rightAction: 'menu',
+  },
+};
+
+export const DEFAULT_TAP_ZONE_CONFIG: TapZoneConfig = {
+  preset: 'standard',
+  leftWidth: 30,
+  rightWidth: 30,
+  leftAction: 'prev',
+  centerAction: 'menu',
+  rightAction: 'next',
+  swipeEnabled: true,
+  invertZones: false,
+  showZonesBriefly: false,
+  volumeKeysEnabled: false,
+};
 
 export type LibraryTab = 'reading' | 'all' | 'collections';
 
@@ -148,7 +250,10 @@ export interface ReaderThemeColors {
   isDark: boolean;
 }
 
-export const READER_THEMES: Record<Exclude<ReaderThemeId, 'custom'>, ReaderThemeColors> = {
+export const READER_THEMES: Record<
+  Exclude<ReaderThemeId, 'auto' | 'custom'>,
+  ReaderThemeColors
+> = {
   paper: {
     id: 'paper',
     label: 'Paper',
@@ -249,7 +354,7 @@ export const FONT_STACKS: Record<FontFamilyId, { label: string; css: string }> =
 };
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
-  theme: 'paper',
+  theme: 'auto',
   customBg: '#FAF7F2',
   customFg: '#1F1B16',
   fontFamily: 'literata',

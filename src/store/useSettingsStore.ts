@@ -2,8 +2,11 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import {
   DEFAULT_READER_SETTINGS,
+  DEFAULT_TAP_ZONE_CONFIG,
+  TAP_ZONE_PRESETS,
   type ReaderSettings,
   type SortOption,
+  type TapZoneConfig,
   type TapZonePreset,
   type UiThemeMode,
   type ViewMode,
@@ -78,16 +81,40 @@ const debouncedStorage: StateStorage = {
   },
 };
 
+function buildConfigForPreset(
+  preset: Exclude<TapZonePreset, 'custom'>,
+  base: TapZoneConfig
+): TapZoneConfig {
+  const def = TAP_ZONE_PRESETS[preset];
+  return {
+    ...base,
+    preset,
+    leftWidth: def.leftWidth,
+    rightWidth: def.rightWidth,
+    leftAction: def.leftAction,
+    centerAction: def.centerAction,
+    rightAction: def.rightAction,
+  };
+}
+
 interface SettingsState {
   uiTheme: UiThemeMode;
+  amoledDark: boolean;
   tapZone: TapZonePreset;
+  tapZoneConfig: TapZoneConfig;
+  hasSeenTapZoneHint: boolean;
   liteMode: boolean;
   viewMode: ViewMode;
   sortBy: SortOption;
   readerSettings: ReaderSettings;
 
   setUiTheme: (theme: UiThemeMode) => void;
+  setAmoledDark: (enabled: boolean) => void;
   setTapZone: (preset: TapZonePreset) => void;
+  applyTapZonePreset: (preset: Exclude<TapZonePreset, 'custom'>) => void;
+  updateTapZoneConfig: (patch: Partial<TapZoneConfig>) => void;
+  resetTapZoneConfig: () => void;
+  markTapZoneHintSeen: () => void;
   setLiteMode: (enabled: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
   setSortBy: (sort: SortOption) => void;
@@ -99,14 +126,46 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
       uiTheme: 'system',
+      amoledDark: true,
       tapZone: 'standard',
+      tapZoneConfig: { ...DEFAULT_TAP_ZONE_CONFIG },
+      hasSeenTapZoneHint: false,
       liteMode: detectDefaultLiteMode(),
       viewMode: 'grid',
       sortBy: 'recent',
       readerSettings: { ...DEFAULT_READER_SETTINGS },
 
       setUiTheme: (uiTheme) => set({ uiTheme }),
-      setTapZone: (tapZone) => set({ tapZone }),
+      setAmoledDark: (amoledDark) => set({ amoledDark }),
+      setTapZone: (tapZone) =>
+        set((state) => {
+          if (tapZone === 'custom') {
+            return { tapZone, tapZoneConfig: { ...state.tapZoneConfig, preset: 'custom' } };
+          }
+          return {
+            tapZone,
+            tapZoneConfig: buildConfigForPreset(tapZone, state.tapZoneConfig),
+          };
+        }),
+      applyTapZonePreset: (preset) =>
+        set((state) => ({
+          tapZone: preset,
+          tapZoneConfig: buildConfigForPreset(preset, state.tapZoneConfig),
+        })),
+      updateTapZoneConfig: (patch) =>
+        set((state) => {
+          const next: TapZoneConfig = { ...state.tapZoneConfig, ...patch };
+          return {
+            tapZone: next.preset,
+            tapZoneConfig: next,
+          };
+        }),
+      resetTapZoneConfig: () =>
+        set({
+          tapZone: 'standard',
+          tapZoneConfig: { ...DEFAULT_TAP_ZONE_CONFIG },
+        }),
+      markTapZoneHintSeen: () => set({ hasSeenTapZoneHint: true }),
       setLiteMode: (liteMode) => set({ liteMode }),
       setViewMode: (viewMode) => set({ viewMode }),
       setSortBy: (sortBy) => set({ sortBy }),
@@ -120,8 +179,8 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'shelfie-settings-v1',
       storage: createJSONStorage(() => debouncedStorage),
-      version: 2,
-      migrate: (persistedState: unknown) => {
+      version: 4,
+      migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState ?? {}) as Partial<SettingsState>;
         const legacyFont = state.readerSettings?.fontFamily as string | undefined;
         const validFonts = new Set([
@@ -134,6 +193,26 @@ export const useSettingsStore = create<SettingsState>()(
         if (state.readerSettings && legacyFont && !validFonts.has(legacyFont)) {
           const mapped = legacyFont === 'serif' ? 'literata' : 'system-sans';
           state.readerSettings = { ...state.readerSettings, fontFamily: mapped };
+        }
+        if (typeof state.amoledDark !== 'boolean') {
+          state.amoledDark = true;
+        }
+        // Migrate pre-v4 default 'paper' to 'auto' so books follow the app's dark/light mode.
+        // Manual selections made on v4+ (including 'paper') are preserved.
+        if (version < 4 && state.readerSettings?.theme === 'paper') {
+          state.readerSettings = { ...state.readerSettings, theme: 'auto' };
+        }
+        if (!state.tapZoneConfig) {
+          const preset =
+            state.tapZone && state.tapZone !== 'custom' && state.tapZone in TAP_ZONE_PRESETS
+              ? (state.tapZone as Exclude<TapZonePreset, 'custom'>)
+              : 'standard';
+          state.tapZoneConfig = buildConfigForPreset(preset, { ...DEFAULT_TAP_ZONE_CONFIG });
+        } else {
+          state.tapZoneConfig = { ...DEFAULT_TAP_ZONE_CONFIG, ...state.tapZoneConfig };
+        }
+        if (typeof state.hasSeenTapZoneHint !== 'boolean') {
+          state.hasSeenTapZoneHint = false;
         }
         return state as SettingsState;
       },

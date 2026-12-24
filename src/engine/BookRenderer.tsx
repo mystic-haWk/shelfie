@@ -17,6 +17,13 @@ import {
   type SelectionPayload,
   type TocItem,
 } from '../types';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { useUiStore } from '../store/useUiStore';
+import {
+  attachReaderGestures,
+  createTurnQueue,
+  useReaderGestures,
+} from '../hooks/useReaderGestures';
 import { resolveReaderTheme } from '../utils/format';
 import { loadReadingFont } from '../utils/fonts';
 import {
@@ -48,6 +55,7 @@ export interface BookRendererHandle {
   removeHighlight: (highlight: HighlightRecord) => void;
   deselect: () => void;
   getCurrentPage?: () => number;
+  scrollByViewport?: (direction: 'up' | 'down') => void;
 }
 
 export interface BookRendererProps {
@@ -218,11 +226,22 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
     const [aspectRatio, setAspectRatio] = useState(1.414); // default A4 height/width
     const [zoom, setZoom] = useState(1);
     const [visiblePages, setVisiblePages] = useState<Set<number>>(() => new Set([1, 2]));
-    const touchStartRef = useRef<{ x: number; y: number; dist: number; zoom: number } | null>(null);
-    const lastTapRef = useRef<number>(0);
+    const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
+    const isPinchingRef = useRef(false);
+    const zoomRef = useRef(zoom);
+    zoomRef.current = zoom;
+    const currentPageRef = useRef(currentPage);
+    currentPageRef.current = currentPage;
+    const isScrolledRef = useRef(settings.flow === 'scrolled');
+    isScrolledRef.current = settings.flow === 'scrolled';
+    const onTapZoneRef = useRef(onTapZone);
+    onTapZoneRef.current = onTapZone;
 
-    const theme = resolveReaderTheme(settings);
+    const appIsDark = useUiStore((s) => s.appIsDark);
+    const amoledDark = useSettingsStore((s) => s.amoledDark);
+    const theme = resolveReaderTheme(settings, { appIsDark, amoledDark });
     const isScrolled = settings.flow === 'scrolled';
+    const prevFlowRef = useRef(settings.flow);
 
     // Load PDF document
     useEffect(() => {
@@ -294,18 +313,28 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [blob, book.id]);
 
-    // Measure container width
+    // Measure container width (deferred via rAF to avoid ResizeObserver loops when scrollbars toggle)
     useEffect(() => {
       const el = containerRef.current;
       if (!el) return;
-      const update = () => {
+      let raf = 0;
+      const measure = () => {
+        raf = 0;
         const w = el.clientWidth;
-        if (w > 0) setContainerWidth(w);
+        if (w > 0) {
+          setContainerWidth((prev) => (Math.abs(prev - w) >= 1 ? w : prev));
+        }
       };
-      update();
-      const ro = new ResizeObserver(update);
+      const schedule = () => {
+        if (!raf) raf = window.requestAnimationFrame(measure);
+      };
+      measure();
+      const ro = new ResizeObserver(schedule);
       ro.observe(el);
-      return () => ro.disconnect();
+      return () => {
+        ro.disconnect();
+        if (raf) window.cancelAnimationFrame(raf);
+      };
     }, []);
 
     // Track visible pages in scrolled mode via scroll math (faster than 500+ observers!)
@@ -363,6 +392,25 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       };
     }, [pdf, pageCount, isScrolled, currentPage, pageHeight, zoom, onProgress]);
 
+    // Keep reading position when switching from Paginated to Scrolled mode
+    useEffect(() => {
+      const prevFlow = prevFlowRef.current;
+      prevFlowRef.current = settings.flow;
+      if (!pdf || prevFlow === settings.flow || settings.flow !== 'scrolled') return;
+      const target = currentPageRef.current;
+      window.requestAnimationFrame(() => {
+        const el = containerRef.current;
+        if (!el) return;
+        const slot = el.querySelector(`[data-page-number="${target}"]`);
+        if (slot) {
+          slot.scrollIntoView({ block: 'start' });
+        } else {
+          const unit = pageHeight * zoom + 8;
+          el.scrollTop = Math.max(0, (target - 1) * unit);
+        }
+      });
+    }, [pdf, settings.flow, pageHeight, zoom]);
+
     const jumpToPage = useCallback(
       (targetPage: number) => {
         if (pageCount <= 0) return;
@@ -398,6 +446,14 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       []
     );
 
+    const scrollByViewport = useCallback((direction: 'up' | 'down') => {
+      const el = containerRef.current;
+      if (!el) return;
+      const step = Math.round((el.clientHeight || window.innerHeight || 640) * 0.9);
+      el.scrollBy({ top: direction === 'down' ? step : -step, behavior: 'smooth' });
+      useUiStore.getState().notifyReaderTurn();
+    }, []);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -410,11 +466,14 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
           jumpToPage(Math.round(1 + clamped * Math.max(0, pageCount - 1)));
         },
         async prev() {
-          jumpToPage(currentPage - 1);
+          jumpToPage(currentPageRef.current - 1);
+          useUiStore.getState().notifyReaderTurn();
         },
         async next() {
-          jumpToPage(currentPage + 1);
+          jumpToPage(currentPageRef.current + 1);
+          useUiStore.getState().notifyReaderTurn();
         },
+        scrollByViewport,
         async search(query, onUpdate, signal) {
           if (!pdf || !query.trim()) {
             onUpdate([], 1, true);
@@ -458,64 +517,78 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
         deselect() {},
         getCurrentPage: () => currentPage,
       }),
-      [pdf, pageCount, currentPage, jumpToPage]
+      [pdf, pageCount, currentPage, jumpToPage, scrollByViewport]
     );
 
+    const jumpToPageRef = useRef(jumpToPage);
+    jumpToPageRef.current = jumpToPage;
+    const scrollByViewportRef = useRef(scrollByViewport);
+    scrollByViewportRef.current = scrollByViewport;
+
+    const turnQueueRef = useRef<((dir: 'prev' | 'next') => void) | null>(null);
+    if (!turnQueueRef.current) {
+      turnQueueRef.current = createTurnQueue(async (dir) => {
+        if (isScrolledRef.current) {
+          scrollByViewportRef.current(dir === 'next' ? 'down' : 'up');
+        } else {
+          jumpToPageRef.current(currentPageRef.current + (dir === 'next' ? 1 : -1));
+          useUiStore.getState().notifyReaderTurn();
+        }
+      });
+    }
+
+    // Two-finger pinch zoom only (single-finger taps & swipes handled by useReaderGestures)
     const handleTouchStart = (e: React.TouchEvent) => {
       if (e.touches.length === 2) {
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        touchStartRef.current = {
-          x: 0,
-          y: 0,
+        isPinchingRef.current = true;
+        pinchRef.current = {
           dist: Math.hypot(dx, dy),
-          zoom,
-        };
-      } else if (e.touches.length === 1) {
-        touchStartRef.current = {
-          x: e.touches[0].clientX,
-          y: e.touches[0].clientY,
-          dist: 0,
-          zoom,
+          zoom: zoomRef.current,
         };
       }
     };
 
     const handleTouchMove = (e: React.TouchEvent) => {
-      if (e.touches.length === 2 && touchStartRef.current && touchStartRef.current.dist > 0) {
+      if (e.touches.length === 2 && pinchRef.current && pinchRef.current.dist > 0) {
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const nextDist = Math.hypot(dx, dy);
-        const factor = nextDist / touchStartRef.current.dist;
-        const nextZoom = Math.min(2.6, Math.max(1, touchStartRef.current.zoom * factor));
-        setZoom(nextZoom);
+        const factor = Math.hypot(dx, dy) / pinchRef.current.dist;
+        setZoom(Math.min(2.6, Math.max(1, pinchRef.current.zoom * factor)));
       }
     };
 
     const handleTouchEnd = (e: React.TouchEvent) => {
-      const start = touchStartRef.current;
-      touchStartRef.current = null;
-      if (!start || start.dist > 0 || !e.changedTouches.length) return;
-      const dx = e.changedTouches[0].clientX - start.x;
-      const dy = e.changedTouches[0].clientY - start.y;
-      if (!isScrolled && zoom <= 1.05 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (dx < 0) jumpToPage(currentPage + 1);
-        else jumpToPage(currentPage - 1);
+      if (e.touches.length < 2) {
+        pinchRef.current = null;
+        if (isPinchingRef.current) {
+          window.setTimeout(() => {
+            isPinchingRef.current = false;
+          }, 120);
+        }
       }
     };
 
-    const handleClick = (e: React.MouseEvent) => {
-      const now = Date.now();
-      if (now - lastTapRef.current < 260) {
-        setZoom((z) => (z > 1.1 ? 1 : 1.75));
-        lastTapRef.current = 0;
-        return;
-      }
-      lastTapRef.current = now;
-      const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-      const xFrac = (e.clientX - rect.left) / Math.max(1, rect.width);
-      onTapZone(xFrac);
-    };
+    useReaderGestures(
+      containerRef,
+      {
+        onTap: (xFrac) => onTapZoneRef.current(xFrac),
+        onSwipe: (dir) => {
+          if (zoomRef.current > 1.05 || isScrolledRef.current) return;
+          turnQueueRef.current?.(dir);
+        },
+        isSwipeEnabled: () => useSettingsStore.getState().tapZoneConfig.swipeEnabled,
+        isRtl: () => false,
+        isOverlayOpen: () => useUiStore.getState().readerOverlayOpen,
+        isZoomGestureActive: () => isPinchingRef.current,
+        onDoubleTap: () => {
+          setZoom((z) => (z > 1.1 ? 1 : 1.75));
+          return true;
+        },
+      },
+      Boolean(pdf)
+    );
 
     if (!pdf) {
       return (
@@ -532,11 +605,14 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       <div
         ref={containerRef}
         className="w-full h-full overflow-auto quiet-scroll relative"
-        style={{ backgroundColor: theme.bg, touchAction: zoom > 1.02 ? 'pan-x pan-y' : 'pan-y' }}
+        style={{
+          backgroundColor: theme.bg,
+          touchAction: zoom > 1.02 ? 'pan-x pan-y' : isScrolled ? 'pan-y' : 'manipulation',
+        }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        onClick={handleClick}
+        onTouchCancel={handleTouchEnd}
       >
         {isScrolled ? (
           <div className="flex flex-col gap-2 py-2 min-w-full w-fit mx-auto">
@@ -551,7 +627,7 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
                   baseHeight={pageHeight}
                   zoom={zoom}
                   isDarkFilter={theme.isDark}
-                  isNight={settings.theme === 'night'}
+                  isNight={theme.id === 'night'}
                   isVisible={visiblePages.has(pNum)}
                   onMeasure={pNum === 1 ? handleMeasure : undefined}
                 />
@@ -567,7 +643,7 @@ const PdfBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
               baseHeight={pageHeight}
               zoom={zoom}
               isDarkFilter={theme.isDark}
-              isNight={settings.theme === 'night'}
+              isNight={theme.id === 'night'}
               isVisible
               onMeasure={handleMeasure}
             />
@@ -614,6 +690,15 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
     const [loadingMsg, setLoadingMsg] = useState('Loading book…');
     const [isLoaded, setIsLoaded] = useState(false);
 
+    const appIsDark = useUiStore((s) => s.appIsDark);
+    const amoledDark = useSettingsStore((s) => s.amoledDark);
+    const appIsDarkRef = useRef(appIsDark);
+    const amoledDarkRef = useRef(amoledDark);
+    const prevFlowRef = useRef(settings.flow);
+    const lastLocatorRef = useRef<string | null>(book.locator ?? null);
+
+    appIsDarkRef.current = appIsDark;
+    amoledDarkRef.current = amoledDark;
     highlightsRef.current = highlights;
     settingsRef.current = settings;
     onProgressRef.current = onProgress;
@@ -624,32 +709,103 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
     onReadyRef.current = onReady;
     onErrorRef.current = onError;
 
-    const applyRendererSettings = useCallback((view: FoliateViewElement, s: ReaderSettings) => {
-      if (!view?.renderer) return;
-      if (view.isFixedLayout) {
-        view.renderer.setAttribute('zoom', 'fit-page');
-        return;
-      }
-      view.renderer.setAttribute('flow', s.flow === 'scrolled' ? 'scrolled' : 'paginated');
-      view.renderer.setAttribute('margin', `${Math.max(12, Math.round(s.marginX * 1.4))}px`);
-      view.renderer.setAttribute('gap', `${Math.max(4, Math.min(12, Math.round((s.marginX / 48) * 10)))}%`);
-      view.renderer.setAttribute('max-inline-size', '760px');
-      view.renderer.setAttribute('max-column-count', '1');
-      if (s.pageAnimation === 'slide') {
-        view.renderer.setAttribute('animated', '');
-      } else {
-        view.renderer.removeAttribute('animated');
-      }
-      loadReadingFont(s.fontFamily);
-      try {
-        for (const content of view.renderer.getContents?.() ?? []) {
-          if (content.doc) loadReadingFont(s.fontFamily, content.doc);
+    const applyDocThemeAndTypography = useCallback(
+      (
+        doc: Document,
+        s: ReaderSettings,
+        resolved: ReturnType<typeof resolveReaderTheme>,
+        cssText: string,
+        stripInlineFontSize = false
+      ) => {
+        try {
+          doc.documentElement.style.colorScheme = resolved.isDark ? 'dark' : 'light';
+          doc.documentElement.style.backgroundColor = resolved.bg;
+          doc.documentElement.style.color = resolved.fg;
+          doc.documentElement.style.setProperty('font-size', `${s.fontSize}px`, 'important');
+          if (doc.body) {
+            doc.body.style.backgroundColor = resolved.bg;
+            doc.body.style.color = resolved.fg;
+            doc.body.style.setProperty('font-size', `${s.fontSize}px`, 'important');
+          }
+          if (stripInlineFontSize) {
+            // Calibre/MOBI/AZW3 exports often inline style="font-size: 12pt" on paragraphs/spans.
+            const styled = doc.querySelectorAll('[style*="font-size" i]');
+            styled.forEach((el) => {
+              if (el.tagName.toLowerCase() === 'svg') return;
+              (el as HTMLElement).style?.removeProperty('font-size');
+            });
+          }
+          // Guarantee override sheet exists even for headless XHTML sections where paginator.setStyles returns early
+          const parent = doc.head ?? doc.documentElement;
+          if (parent) {
+            let styleEl = doc.getElementById('shelfie-reader-overrides') as HTMLStyleElement | null;
+            if (!styleEl) {
+              styleEl = doc.createElement('style');
+              styleEl.id = 'shelfie-reader-overrides';
+            }
+            styleEl.textContent = cssText;
+            parent.appendChild(styleEl);
+          }
+        } catch {
+          // Ignore transient iframe document issues
         }
-      } catch {
-        // Renderer may not have active contents yet
-      }
-      view.renderer.setStyles?.(buildFoliateCSS(s));
-    }, []);
+      },
+      []
+    );
+
+    const applyRendererSettings = useCallback(
+      (
+        view: FoliateViewElement,
+        s: ReaderSettings,
+        darkState: { appIsDark: boolean; amoledDark: boolean }
+      ) => {
+        if (!view?.renderer) return;
+        const resolved = resolveReaderTheme(s, darkState);
+        view.style.backgroundColor = resolved.bg;
+        view.renderer.style.backgroundColor = resolved.bg;
+        if (hostRef.current) {
+          hostRef.current.style.backgroundColor = resolved.bg;
+        }
+        if (view.isFixedLayout) {
+          view.renderer.setAttribute('zoom', 'fit-page');
+          return;
+        }
+        const flowChanged = prevFlowRef.current !== s.flow;
+        prevFlowRef.current = s.flow;
+        view.renderer.setAttribute('flow', s.flow === 'scrolled' ? 'scrolled' : 'paginated');
+        view.renderer.setAttribute('margin', `${Math.max(12, Math.round(s.marginX * 1.4))}px`);
+        view.renderer.setAttribute('gap', `${Math.max(4, Math.min(12, Math.round((s.marginX / 48) * 10)))}%`);
+        view.renderer.setAttribute('max-inline-size', '760px');
+        view.renderer.setAttribute('max-column-count', '1');
+        if (s.pageAnimation === 'slide') {
+          view.renderer.setAttribute('animated', '');
+        } else {
+          view.renderer.removeAttribute('animated');
+        }
+        loadReadingFont(s.fontFamily);
+        const cssText = buildFoliateCSS(s, darkState);
+        try {
+          for (const content of view.renderer.getContents?.() ?? []) {
+            if (content.doc) {
+              loadReadingFont(s.fontFamily, content.doc);
+              content.doc.documentElement.style.touchAction =
+                s.flow === 'scrolled' ? 'pan-y' : 'manipulation';
+              applyDocThemeAndTypography(content.doc, s, resolved, cssText, false);
+            }
+          }
+        } catch {
+          // Renderer may not have active contents yet
+        }
+        view.renderer.setStyles?.(cssText);
+        if (flowChanged && lastLocatorRef.current) {
+          const savedLocator = lastLocatorRef.current;
+          window.requestAnimationFrame(() => {
+            view.goTo(savedLocator).catch(() => {});
+          });
+        }
+      },
+      [applyDocThemeAndTypography]
+    );
 
     // Mount and initialize <foliate-view>
     useEffect(() => {
@@ -669,6 +825,12 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
           overlayerRef.current = Overlayer;
 
           view = document.createElement('foliate-view') as FoliateViewElement;
+          const initialTheme = resolveReaderTheme(settingsRef.current, {
+            appIsDark: appIsDarkRef.current,
+            amoledDark: amoledDarkRef.current,
+          });
+          view.style.backgroundColor = initialTheme.bg;
+          host.style.backgroundColor = initialTheme.bg;
           viewRef.current = view;
           host.innerHTML = '';
           host.appendChild(view);
@@ -709,6 +871,7 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
                   ? `${detail.location.current ?? 0} / ${detail.location.total}`
                   : `${Math.round((detail.fraction ?? 0) * 100)}%`;
 
+            if (detail.cfi) lastLocatorRef.current = detail.cfi;
             onProgressRef.current({
               progress: Math.max(0, Math.min(1, detail.fraction ?? 0)),
               locator: detail.cfi ?? null,
@@ -738,7 +901,18 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
             detail.draw(Overlayer.highlight, { color: fill });
           };
 
+          let highlightTappedAt = 0;
+          const docCleanups = new Map<Document, () => void>();
+
+          const queueTurn = createTurnQueue(async (dir) => {
+            if (!view) return;
+            useUiStore.getState().notifyReaderTurn();
+            if (dir === 'next') await view.next();
+            else await view.prev();
+          });
+
           const onShowAnnotation = (ev: Event) => {
+            highlightTappedAt = Date.now();
             const detail = (ev as CustomEvent<{ value: string }>).detail;
             const hit = highlightsRef.current.find((h) => h.locator === detail.value);
             if (hit) onHighlightTapRef.current(hit);
@@ -749,19 +923,27 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
             const { doc, index } = detail;
             if (!doc) return;
 
-            loadReadingFont(settingsRef.current.fontFamily, doc);
+            // Remove stale listeners if foliate re-emits load for the same Document
+            docCleanups.get(doc)?.();
 
-            let pointerStartX = 0;
-            let pointerStartY = 0;
-            let pointerStartTime = 0;
-            let isSwiping = false;
+            loadReadingFont(settingsRef.current.fontFamily, doc);
+            const loadDarkState = {
+              appIsDark: appIsDarkRef.current,
+              amoledDark: amoledDarkRef.current,
+            };
+            const resolvedLoadTheme = resolveReaderTheme(settingsRef.current, loadDarkState);
+            const loadCssText = buildFoliateCSS(settingsRef.current, loadDarkState);
+            if (!view?.isFixedLayout) {
+              applyDocThemeAndTypography(doc, settingsRef.current, resolvedLoadTheme, loadCssText, true);
+              view?.renderer?.setStyles?.(loadCssText);
+            }
+            doc.documentElement.style.touchAction =
+              settingsRef.current.flow === 'scrolled' ? 'pan-y' : 'manipulation';
 
             const checkSelection = () => {
               const sel = doc.defaultView?.getSelection();
               const text = sel?.toString().trim() ?? '';
-              if (!sel || sel.isCollapsed || !text || !view) {
-                return;
-              }
+              if (!sel || sel.isCollapsed || !text || !view) return;
               try {
                 const range = sel.getRangeAt(0);
                 const cfi = view.getCFI(index, range);
@@ -776,7 +958,7 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
               }
             };
 
-            doc.addEventListener('selectionchange', () => {
+            const onSelectionChange = () => {
               if (selectionTimer !== null) window.clearTimeout(selectionTimer);
               selectionTimer = window.setTimeout(() => {
                 const sel = doc.defaultView?.getSelection();
@@ -786,63 +968,88 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
                   checkSelection();
                 }
               }, 260);
-            });
+            };
 
-            doc.addEventListener(
-              'touchstart',
-              (te: TouchEvent) => {
-                if (te.touches.length !== 1) return;
-                pointerStartX = te.touches[0].clientX;
-                pointerStartY = te.touches[0].clientY;
-                pointerStartTime = Date.now();
-                isSwiping = true;
-              },
-              { passive: true }
-            );
-
-            doc.addEventListener(
-              'touchend',
-              (te: TouchEvent) => {
-                if (!isSwiping || te.changedTouches.length !== 1 || !view) return;
-                isSwiping = false;
-                const sel = doc.defaultView?.getSelection();
-                if (sel && !sel.isCollapsed && sel.toString().trim()) return;
-
-                const dx = te.changedTouches[0].clientX - pointerStartX;
-                const dy = te.changedTouches[0].clientY - pointerStartY;
-                const dt = Date.now() - pointerStartTime;
-                if (
-                  settingsRef.current.flow === 'paginated' &&
-                  dt < 500 &&
-                  Math.abs(dx) > 48 &&
-                  Math.abs(dx) > Math.abs(dy) * 1.4
-                ) {
-                  if (dx < 0) view.goRight().catch(() => {});
-                  else view.goLeft().catch(() => {});
-                }
-              },
-              { passive: true }
-            );
-
-            doc.addEventListener('click', (ce: MouseEvent) => {
-              const target = ce.target as HTMLElement | null;
-              if (target?.closest('a[href]')) return;
-              const sel = doc.defaultView?.getSelection();
-              if (sel && !sel.isCollapsed && sel.toString().trim()) return;
-
-              const viewW = doc.defaultView?.innerWidth || host.clientWidth || 390;
-              const xFrac = ce.clientX / Math.max(1, viewW);
-              onTapZoneRef.current(xFrac);
-            });
-
-            doc.addEventListener('keydown', (ke: KeyboardEvent) => {
+            const onKeyDown = (ke: KeyboardEvent) => {
               if (!view) return;
+              const isRtl = view.book?.dir === 'rtl';
               if (ke.key === 'ArrowRight' || ke.key === ' ') {
-                view.goRight().catch(() => {});
+                ke.preventDefault();
+                queueTurn(isRtl ? 'prev' : 'next');
               } else if (ke.key === 'ArrowLeft') {
-                view.goLeft().catch(() => {});
+                ke.preventDefault();
+                queueTurn(isRtl ? 'next' : 'prev');
               }
+            };
+
+            const detachGestures = attachReaderGestures(doc, {
+              onTap: (vpXFraction) => {
+                onTapZoneRef.current(vpXFraction);
+              },
+              onSwipe: (dir) => {
+                if (settingsRef.current.flow === 'scrolled') return;
+                queueTurn(dir);
+              },
+              onClearSelection: () => {
+                try {
+                  doc.defaultView?.getSelection()?.removeAllRanges();
+                } catch {
+                  // Ignore
+                }
+                onSelectRef.current(null);
+              },
+              isSwipeEnabled: () => useSettingsStore.getState().tapZoneConfig.swipeEnabled,
+              isRtl: () => view?.book?.dir === 'rtl',
+              isOverlayOpen: () => useUiStore.getState().readerOverlayOpen,
+              wasHighlightRecentlyTapped: () => Date.now() - highlightTappedAt < 180,
             });
+
+            // Prevent foliate-paginator's built-in paginated touch handlers from
+            // fighting useReaderGestures (causing double turns or cancelled drags).
+            // stopPropagation only — never preventDefault, so native selection & links work.
+            const stopPaginatedTouch = (te: Event) => {
+              if (settingsRef.current.flow === 'scrolled') return;
+              const touchEvent = te as TouchEvent;
+              if (touchEvent.touches && touchEvent.touches.length > 1) return;
+              te.stopPropagation();
+            };
+
+            const touchHost: EventTarget = doc.defaultView ?? doc;
+            touchHost.addEventListener('touchstart', stopPaginatedTouch, {
+              capture: true,
+              passive: true,
+            });
+            touchHost.addEventListener('touchmove', stopPaginatedTouch, {
+              capture: true,
+              passive: true,
+            });
+            touchHost.addEventListener('touchend', stopPaginatedTouch, {
+              capture: true,
+              passive: true,
+            });
+
+            doc.addEventListener('selectionchange', onSelectionChange);
+            doc.addEventListener('keydown', onKeyDown);
+
+            const cleanupDoc = () => {
+              detachGestures();
+              touchHost.removeEventListener('touchstart', stopPaginatedTouch, {
+                capture: true,
+              });
+              touchHost.removeEventListener('touchmove', stopPaginatedTouch, {
+                capture: true,
+              });
+              touchHost.removeEventListener('touchend', stopPaginatedTouch, {
+                capture: true,
+              });
+              doc.removeEventListener('selectionchange', onSelectionChange);
+              doc.removeEventListener('keydown', onKeyDown);
+              doc.defaultView?.removeEventListener('pagehide', cleanupDoc);
+              docCleanups.delete(doc);
+            };
+
+            doc.defaultView?.addEventListener('pagehide', cleanupDoc);
+            docCleanups.set(doc, cleanupDoc);
           };
 
           view.addEventListener('relocate', onRelocate);
@@ -851,13 +1058,18 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
           view.addEventListener('show-annotation', onShowAnnotation);
           view.addEventListener('load', onLoad);
 
-          applyRendererSettings(view, settingsRef.current);
+          applyRendererSettings(view, settingsRef.current, {
+            appIsDark: appIsDarkRef.current,
+            amoledDark: amoledDarkRef.current,
+          });
 
           await view.init({
             lastLocation: book.locator ?? undefined,
             showTextStart: !book.locator,
           });
           if (!alive) return;
+
+          useUiStore.getState().setReaderIsRtl(view.book?.dir === 'rtl');
 
           // Ensure existing highlights draw immediately
           for (const hl of highlightsRef.current) {
@@ -867,6 +1079,12 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
           onReadyRef.current({ isFixedLayout: view.isFixedLayout });
           onTocReadyRef.current(flattenFoliateToc(view.book.toc));
           setIsLoaded(true);
+
+          // Store cleanup callback on view element for unmount
+          (view as unknown as { __shelfieCleanupDocs?: () => void }).__shelfieCleanupDocs = () => {
+            for (const fn of Array.from(docCleanups.values())) fn();
+            docCleanups.clear();
+          };
         } catch (err) {
           if (!alive) return;
           onErrorRef.current(
@@ -882,6 +1100,7 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
         if (selectionTimer !== null) window.clearTimeout(selectionTimer);
         if (viewRef.current) {
           try {
+            (viewRef.current as unknown as { __shelfieCleanupDocs?: () => void }).__shelfieCleanupDocs?.();
             viewRef.current.close();
           } catch {
             // Ignore
@@ -893,12 +1112,12 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [book.id, blob]);
 
-    // Apply live reader appearance changes
+    // Apply live reader appearance and app/system theme changes
     useEffect(() => {
       if (viewRef.current && isLoaded) {
-        applyRendererSettings(viewRef.current, settings);
+        applyRendererSettings(viewRef.current, settings, { appIsDark, amoledDark });
       }
-    }, [settings, isLoaded, applyRendererSettings]);
+    }, [settings, appIsDark, amoledDark, isLoaded, applyRendererSettings]);
 
     useImperativeHandle(
       ref,
@@ -910,10 +1129,27 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
           await viewRef.current?.goToFraction(Math.max(0, Math.min(1, fraction)));
         },
         async prev() {
-          await viewRef.current?.goLeft();
+          useUiStore.getState().notifyReaderTurn();
+          await viewRef.current?.prev();
         },
         async next() {
-          await viewRef.current?.goRight();
+          useUiStore.getState().notifyReaderTurn();
+          await viewRef.current?.next();
+        },
+        scrollByViewport(direction: 'up' | 'down') {
+          const view = viewRef.current;
+          if (!view) return;
+          useUiStore.getState().notifyReaderTurn();
+          if (settingsRef.current.flow === 'scrolled') {
+            // foliate-paginator scrolls its internal shadow #container (not the iframe window)
+            // and natively supports a pixel distance on prev(distance) / next(distance).
+            const step = Math.round((window.innerHeight || 640) * 0.9);
+            if (direction === 'down') view.next(step).catch(() => {});
+            else view.prev(step).catch(() => {});
+            return;
+          }
+          if (direction === 'down') view.next().catch(() => {});
+          else view.prev().catch(() => {});
         },
         async search(query, onUpdate, signal) {
           const view = viewRef.current;
@@ -929,7 +1165,12 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
               query: query.trim(),
               draw: Overlayer?.outline,
               drawOptions: {
-                color: resolveReaderTheme(settingsRef.current).isDark ? '#F5F5F2' : '#0D0D0D',
+                color: resolveReaderTheme(settingsRef.current, {
+                  appIsDark: appIsDarkRef.current,
+                  amoledDark: amoledDarkRef.current,
+                }).isDark
+                  ? '#F5F5F2'
+                  : '#0D0D0D',
                 width: 2,
                 radius: 3,
               },
@@ -988,11 +1229,21 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       []
     );
 
-    const theme = resolveReaderTheme(settings);
+    const theme = resolveReaderTheme(settings, { appIsDark, amoledDark });
 
     return (
-      <div className="relative w-full h-full" style={{ backgroundColor: theme.bg }}>
-        <div ref={hostRef} className="w-full h-full allow-select" />
+      <div
+        className="relative w-full h-full"
+        style={{
+          backgroundColor: theme.bg,
+          touchAction: settings.flow === 'scrolled' ? 'pan-y' : 'manipulation',
+        }}
+      >
+        <div
+          ref={hostRef}
+          className="w-full h-full allow-select"
+          style={{ touchAction: settings.flow === 'scrolled' ? 'pan-y' : 'manipulation' }}
+        />
         {!isLoaded && (
           <div
             className="absolute inset-0 flex items-center justify-center text-sm pointer-events-none"

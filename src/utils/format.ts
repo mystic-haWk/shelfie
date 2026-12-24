@@ -79,7 +79,22 @@ function hexLuminance(hex: string): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-export function resolveReaderTheme(settings: ReaderSettings): ReaderThemeColors {
+export function resolveReaderTheme(
+  settings: ReaderSettings,
+  options?: { appIsDark?: boolean; amoledDark?: boolean }
+): ReaderThemeColors {
+  if (settings.theme === 'auto') {
+    const appIsDark =
+      options?.appIsDark ??
+      (typeof document !== 'undefined'
+        ? document.documentElement.classList.contains('dark')
+        : false);
+    const amoledDark = options?.amoledDark ?? true;
+    if (!appIsDark) {
+      return READER_THEMES.paper;
+    }
+    return amoledDark ? READER_THEMES.night : READER_THEMES.dusk;
+  }
   if (settings.theme === 'custom') {
     const isDark = hexLuminance(settings.customBg) < 0.35;
     return {

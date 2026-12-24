@@ -40,6 +40,7 @@ import { setWakeLockEnabled } from '../utils/wakeLock';
 import { AppearanceSheet } from './AppearanceSheet';
 import { ContentsSheet } from './ContentsSheet';
 import { InBookSearchSheet } from './InBookSearchSheet';
+import { TapZoneOverlay, resolveEffectiveZones } from './TapZoneOverlay';
 
 interface ReaderViewProps {
   bookId: string;
@@ -49,10 +50,18 @@ export function ReaderView({ bookId }: ReaderViewProps) {
   const closeBook = useUiStore((s) => s.closeBook);
   const pushToast = useUiStore((s) => s.pushToast);
   const bumpLibraryVersion = useUiStore((s) => s.bumpLibraryVersion);
+  const setReaderOverlayOpen = useUiStore((s) => s.setReaderOverlayOpen);
+  const readerTurnSeq = useUiStore((s) => s.readerTurnSeq);
+  const readerIsRtl = useUiStore((s) => s.readerIsRtl);
+  const appIsDark = useUiStore((s) => s.appIsDark);
 
   const settings = useSettingsStore((s) => s.readerSettings);
-  const tapZone = useSettingsStore((s) => s.tapZone);
+  const amoledDark = useSettingsStore((s) => s.amoledDark);
+  const tapZoneConfig = useSettingsStore((s) => s.tapZoneConfig);
+  const hasSeenTapZoneHint = useSettingsStore((s) => s.hasSeenTapZoneHint);
+  const markTapZoneHintSeen = useSettingsStore((s) => s.markTapZoneHintSeen);
   const updateReaderSettings = useSettingsStore((s) => s.updateReaderSettings);
+  const resetReaderSettings = useSettingsStore((s) => s.resetReaderSettings);
 
   const rendererRef = useRef<BookRendererHandle | null>(null);
   const [book, setBook] = useState<BookRecord | null>(null);
@@ -81,6 +90,9 @@ export function ReaderView({ bookId }: ReaderViewProps) {
     note: string;
   } | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<HighlightRecord | null>(null);
+  const [showZoneHint, setShowZoneHint] = useState(false);
+  const hintTimerRef = useRef<number | null>(null);
+  const initialTurnSeqRef = useRef(readerTurnSeq);
 
   // Throttled progress persistence (max once per second)
   const pendingProgressRef = useRef<ProgressPayload | null>(null);
@@ -174,9 +186,56 @@ export function ReaderView({ bookId }: ReaderViewProps) {
     return () => setWakeLockEnabled(false);
   }, [settings.keepScreenOn]);
 
+  // Keep global overlay flag synced so gesture handlers ignore taps while any sheet/menu is open
+  useEffect(() => {
+    const anyOpen =
+      showAppearance ||
+      showContents ||
+      showSearch ||
+      Boolean(noteComposer) ||
+      Boolean(activeHighlight) ||
+      showZoneHint;
+    setReaderOverlayOpen(anyOpen);
+    return () => setReaderOverlayOpen(false);
+  }, [showAppearance, showContents, showSearch, noteComposer, activeHighlight, showZoneHint, setReaderOverlayOpen]);
+
+  // Hide reader bars automatically when any page turn occurs
+  useEffect(() => {
+    if (readerTurnSeq !== initialTurnSeqRef.current) {
+      initialTurnSeqRef.current = readerTurnSeq;
+      setBarsVisible(false);
+    }
+  }, [readerTurnSeq]);
+
+  // Optional native volume key bridge when enabled
+  useEffect(() => {
+    if (!tapZoneConfig.volumeKeysEnabled) return;
+    const supported =
+      typeof window !== 'undefined' &&
+      ('shelfieVolumeKeys' in window || navigator.userAgent.includes('ShelfieAndroid'));
+    if (!supported) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'AudioVolumeDown' || e.key === 'VolumeDown') {
+        e.preventDefault();
+        rendererRef.current?.next().catch(() => {});
+      } else if (e.key === 'AudioVolumeUp' || e.key === 'VolumeUp') {
+        e.preventDefault();
+        rendererRef.current?.prev().catch(() => {});
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tapZoneConfig.volumeKeysEnabled]);
+
   // Back navigation handler (priority 20: below sheets at 30)
   useEffect(() => {
     return registerBackHandler(() => {
+      if (showZoneHint) {
+        if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+        setShowZoneHint(false);
+        return true;
+      }
       if (noteComposer) {
         setNoteComposer(null);
         return true;
@@ -194,7 +253,14 @@ export function ReaderView({ bookId }: ReaderViewProps) {
       closeBook();
       return true;
     }, 20);
-  }, [noteComposer, activeHighlight, selection, flushProgressSave, closeBook]);
+  }, [showZoneHint, noteComposer, activeHighlight, selection, flushProgressSave, closeBook]);
+
+  // Cleanup hint timer on unmount
+  useEffect(() => {
+    return () => {
+      if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+    };
+  }, []);
 
   const isBookmarked = useMemo(() => {
     if (!locator) return false;
@@ -239,8 +305,49 @@ export function ReaderView({ bookId }: ReaderViewProps) {
     [scheduleProgressSave]
   );
 
+  const executeZoneAction = useCallback(
+    (action: ReturnType<typeof resolveEffectiveZones>['leftAction']) => {
+      switch (action) {
+        case 'prev':
+          if (settings.flow === 'scrolled' && rendererRef.current?.scrollByViewport) {
+            rendererRef.current.scrollByViewport('up');
+          } else {
+            rendererRef.current?.prev().catch(() => {});
+          }
+          setBarsVisible(false);
+          break;
+        case 'next':
+          if (settings.flow === 'scrolled' && rendererRef.current?.scrollByViewport) {
+            rendererRef.current.scrollByViewport('down');
+          } else {
+            rendererRef.current?.next().catch(() => {});
+          }
+          setBarsVisible(false);
+          break;
+        case 'scroll-up':
+          rendererRef.current?.scrollByViewport?.('up');
+          setBarsVisible(false);
+          break;
+        case 'scroll-down':
+          rendererRef.current?.scrollByViewport?.('down');
+          setBarsVisible(false);
+          break;
+        case 'menu':
+          setBarsVisible((v) => !v);
+          break;
+        case 'none':
+        default:
+          break;
+      }
+    },
+    [settings.flow]
+  );
+
   const handleTapZone = useCallback(
     (xFraction: number) => {
+      if (showAppearance || showContents || showSearch || showZoneHint) {
+        return;
+      }
       if (selection || noteComposer || activeHighlight) {
         setSelection(null);
         setActiveHighlight(null);
@@ -248,25 +355,28 @@ export function ReaderView({ bookId }: ReaderViewProps) {
         return;
       }
 
-      if (tapZone === 'right-next-only') {
-        if (xFraction > 0.72) rendererRef.current?.next().catch(() => {});
-        else setBarsVisible((v) => !v);
-        return;
-      }
-
-      const leftThreshold = 0.28;
-      const rightThreshold = 0.72;
-      if (xFraction < leftThreshold) {
-        if (tapZone === 'left-handed') rendererRef.current?.next().catch(() => {});
-        else rendererRef.current?.prev().catch(() => {});
-      } else if (xFraction > rightThreshold) {
-        if (tapZone === 'left-handed') rendererRef.current?.prev().catch(() => {});
-        else rendererRef.current?.next().catch(() => {});
+      const zones = resolveEffectiveZones(tapZoneConfig, readerIsRtl);
+      const pct = xFraction * 100;
+      if (pct < zones.leftWidth) {
+        executeZoneAction(zones.leftAction);
+      } else if (pct > 100 - zones.rightWidth) {
+        executeZoneAction(zones.rightAction);
       } else {
-        setBarsVisible((v) => !v);
+        executeZoneAction(zones.centerAction);
       }
     },
-    [tapZone, selection, noteComposer, activeHighlight]
+    [
+      tapZoneConfig,
+      readerIsRtl,
+      showAppearance,
+      showContents,
+      showSearch,
+      showZoneHint,
+      selection,
+      noteComposer,
+      activeHighlight,
+      executeZoneAction,
+    ]
   );
 
   const handleCreateHighlight = useCallback(
@@ -344,11 +454,25 @@ export function ReaderView({ bookId }: ReaderViewProps) {
     closeBook();
   }, [flushProgressSave, closeBook]);
 
-  const handleReady = useCallback((info: { isFixedLayout: boolean; pageCount?: number }) => {
-    setIsFixedLayout(info.isFixedLayout);
-  }, []);
+  const handleReady = useCallback(
+    (info: { isFixedLayout: boolean; pageCount?: number }) => {
+      setIsFixedLayout(info.isFixedLayout);
+      const isFirstRun = !hasSeenTapZoneHint;
+      const shouldShow = isFirstRun || tapZoneConfig.showZonesBriefly;
+      if (shouldShow) {
+        setShowZoneHint(true);
+        if (isFirstRun) markTapZoneHintSeen();
+        if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = window.setTimeout(() => {
+          setShowZoneHint(false);
+          hintTimerRef.current = null;
+        }, isFirstRun ? 3000 : 1800);
+      }
+    },
+    [hasSeenTapZoneHint, tapZoneConfig.showZonesBriefly, markTapZoneHintSeen]
+  );
 
-  const readerTheme = resolveReaderTheme(settings);
+  const readerTheme = resolveReaderTheme(settings, { appIsDark, amoledDark });
   const dimOpacity = Math.max(0, Math.min(0.7, 1 - settings.brightness));
   const isPdf = book?.format === 'pdf';
 
@@ -376,7 +500,26 @@ export function ReaderView({ bookId }: ReaderViewProps) {
   return (
     <div
       className="fixed inset-0 z-40 overflow-hidden"
-      style={{ backgroundColor: readerTheme.bg, color: readerTheme.fg }}
+      style={
+        {
+          backgroundColor: readerTheme.bg,
+          color: readerTheme.fg,
+          '--bg': readerTheme.isDark
+            ? readerTheme.bg
+            : `color-mix(in srgb, ${readerTheme.bg} 93%, ${readerTheme.fg} 7%)`,
+          '--surface': readerTheme.isDark
+            ? `color-mix(in srgb, ${readerTheme.bg} 90%, #FFFFFF 10%)`
+            : readerTheme.bg,
+          '--ink': readerTheme.fg,
+          '--muted': readerTheme.muted,
+          '--hairline': readerTheme.hairline,
+          '--accent': readerTheme.fg,
+          '--accent-ink': readerTheme.bg,
+          '--accent-soft': readerTheme.isDark
+            ? 'rgba(255, 255, 255, 0.12)'
+            : 'rgba(0, 0, 0, 0.08)',
+        } as React.CSSProperties
+      }
     >
       {/* Full-bleed reading canvas */}
       <div
@@ -425,6 +568,8 @@ export function ReaderView({ bookId }: ReaderViewProps) {
       {/* Top Reader Bar (hidden by default) */}
       <header
         className="fixed top-0 left-0 right-0 z-50 border-b bar-transition ui-no-select"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: readerTheme.bg,
           borderColor: readerTheme.hairline,
@@ -447,45 +592,19 @@ export function ReaderView({ bookId }: ReaderViewProps) {
             <ArrowLeft size={21} />
           </button>
 
-          <div className="min-w-0 flex-1 px-1">
+          <div className="min-w-0 flex-1 pr-3 pl-1">
             <div className="font-book text-[16px] font-medium truncate">
               {book?.title ?? ''}
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={handleToggleBookmark}
-            aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
-            style={{ color: isBookmarked ? 'var(--accent)' : readerTheme.fg }}
-          >
-            <Bookmark size={20} fill={isBookmarked ? 'currentColor' : 'none'} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowSearch(true)}
-            aria-label="Search in book"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
-          >
-            <Search size={20} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowContents(true)}
-            aria-label="Contents, bookmarks, and highlights"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg shrink-0"
-          >
-            <List size={21} />
-          </button>
         </div>
       </header>
 
       {/* Bottom Reader Bar (hidden by default) */}
       <footer
         className="fixed bottom-0 left-0 right-0 z-50 border-t bar-transition ui-no-select"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: readerTheme.bg,
           borderColor: readerTheme.hairline,
@@ -498,39 +617,77 @@ export function ReaderView({ bookId }: ReaderViewProps) {
           pointerEvents: barsVisible ? 'auto' : 'none',
         }}
       >
-        <div className="px-4 pt-2 pb-2.5">
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              aria-label="Reading progress"
-              className="shelfie-range flex-1"
-              min={0}
-              max={1}
-              step={0.002}
-              value={progress}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value);
-                setProgress(v);
-                rendererRef.current?.goToFraction(v).catch(() => {});
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setShowAppearance(true)}
-              aria-label="Appearance settings"
-              className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-lg shrink-0"
-              style={{ color: readerTheme.fg }}
-            >
-              <Type size={20} />
-            </button>
-          </div>
+        <div className="px-4 pt-2 pb-1">
+          <input
+            type="range"
+            aria-label="Reading progress"
+            className="shelfie-range w-full"
+            min={0}
+            max={1}
+            step={0.002}
+            value={progress}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              setProgress(v);
+              rendererRef.current?.goToFraction(v).catch(() => {});
+            }}
+          />
           <div
-            className="flex items-center justify-between gap-3 text-[11px] tabular-nums"
+            className="flex items-center justify-between gap-3 text-[12px] tabular-nums -mt-1 pb-1"
             style={{ color: readerTheme.muted }}
           >
             <span className="truncate">{locationLabel || 'Starting'}</span>
             <span className="shrink-0">{formatPercent(progress)}</span>
           </div>
+        </div>
+
+        <div
+          className="grid grid-cols-4 border-t"
+          style={{ borderColor: readerTheme.hairline }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowContents(true)}
+            aria-label="Contents"
+            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            style={{ color: readerTheme.fg }}
+          >
+            <List size={19} />
+            <span>Contents</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSearch(true)}
+            aria-label="Search in book"
+            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            style={{ color: readerTheme.fg }}
+          >
+            <Search size={19} />
+            <span>Search</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAppearance(true)}
+            aria-label="Appearance settings"
+            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            style={{ color: readerTheme.fg }}
+          >
+            <Type size={19} />
+            <span>Aa</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleBookmark}
+            aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
+            className="min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+            style={{ color: readerTheme.fg }}
+          >
+            <Bookmark size={19} fill={isBookmarked ? 'currentColor' : 'none'} />
+            <span>{isBookmarked ? 'Saved' : 'Bookmark'}</span>
+          </button>
         </div>
       </footer>
 
@@ -736,6 +893,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
         onClose={() => setShowAppearance(false)}
         settings={settings}
         onChange={updateReaderSettings}
+        onReset={resetReaderSettings}
         isPdf={Boolean(isPdf)}
         isFixedLayout={isFixedLayout}
       />
@@ -771,6 +929,21 @@ export function ReaderView({ bookId }: ReaderViewProps) {
           rendererRef.current?.goTo(target).catch(() => {});
         }}
       />
+
+      {showZoneHint && (
+        <TapZoneOverlay
+          variant="hint"
+          config={tapZoneConfig}
+          isRtl={readerIsRtl}
+          onDismiss={() => {
+            if (hintTimerRef.current !== null) {
+              window.clearTimeout(hintTimerRef.current);
+              hintTimerRef.current = null;
+            }
+            setShowZoneHint(false);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -21,6 +21,10 @@ interface UiState {
   importStatus: ImportStatus | null;
   toasts: ToastMessage[];
   libraryVersion: number;
+  readerOverlayOpen: boolean;
+  readerTurnSeq: number;
+  readerIsRtl: boolean;
+  appIsDark: boolean;
 
   setActiveNav: (tab: AppNavTab) => void;
   openBook: (bookId: string) => void;
@@ -30,6 +34,10 @@ interface UiState {
   pushToast: (text: string, tone?: ToastMessage['tone']) => void;
   dismissToast: (id: string) => void;
   bumpLibraryVersion: () => void;
+  setReaderOverlayOpen: (open: boolean) => void;
+  notifyReaderTurn: () => void;
+  setReaderIsRtl: (rtl: boolean) => void;
+  setAppIsDark: (dark: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -39,10 +47,17 @@ export const useUiStore = create<UiState>((set) => ({
   importStatus: null,
   toasts: [],
   libraryVersion: 0,
+  readerOverlayOpen: false,
+  readerTurnSeq: 0,
+  readerIsRtl: false,
+  appIsDark:
+    typeof document !== 'undefined'
+      ? document.documentElement.classList.contains('dark')
+      : false,
 
   setActiveNav: (activeNav) => set({ activeNav }),
-  openBook: (activeBookId) => set({ activeBookId }),
-  closeBook: () => set({ activeBookId: null }),
+  openBook: (activeBookId) => set({ activeBookId, readerIsRtl: false }),
+  closeBook: () => set({ activeBookId: null, readerOverlayOpen: false, readerIsRtl: false }),
   setStorageWarning: (storageWarning) => set({ storageWarning }),
   setImportStatus: (importStatus) => set({ importStatus }),
   pushToast: (text, tone = 'info') => {
@@ -62,4 +77,9 @@ export const useUiStore = create<UiState>((set) => ({
     })),
   bumpLibraryVersion: () =>
     set((state) => ({ libraryVersion: state.libraryVersion + 1 })),
+  setReaderOverlayOpen: (readerOverlayOpen) => set({ readerOverlayOpen }),
+  notifyReaderTurn: () =>
+    set((state) => ({ readerTurnSeq: state.readerTurnSeq + 1 })),
+  setReaderIsRtl: (readerIsRtl) => set({ readerIsRtl }),
+  setAppIsDark: (appIsDark) => set({ appIsDark }),
 }));

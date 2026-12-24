@@ -6,6 +6,7 @@ import { ensureStorageReady } from './db/database';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useUiStore } from './store/useUiStore';
 import { handleBackNavigation, registerBackHandler } from './utils/backHandler';
+import { resolveReaderTheme } from './utils/format';
 
 // Lazy-load heavy views so initial library shell stays lean on budget Android phones
 const ReaderView = lazy(() =>
@@ -64,25 +65,32 @@ function ViewFallback() {
 
 export default function App() {
   const uiTheme = useSettingsStore((s) => s.uiTheme);
+  const amoledDark = useSettingsStore((s) => s.amoledDark);
+  const readerSettings = useSettingsStore((s) => s.readerSettings);
   const liteMode = useSettingsStore((s) => s.liteMode);
   const activeNav = useUiStore((s) => s.activeNav);
   const activeBookId = useUiStore((s) => s.activeBookId);
+  const appIsDark = useUiStore((s) => s.appIsDark);
   const setActiveNav = useUiStore((s) => s.setActiveNav);
   const setStorageWarning = useUiStore((s) => s.setStorageWarning);
+  const setAppIsDark = useUiStore((s) => s.setAppIsDark);
 
-  // Sync light/dark theme class on <html>
+  // Sync light/dark theme class on <html> and reactive appIsDark flag
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     const apply = () => {
       const dark = uiTheme === 'dark' || (uiTheme === 'system' && Boolean(mq?.matches));
       document.documentElement.classList.toggle('dark', dark);
+      setAppIsDark(dark);
     };
     apply();
     if (uiTheme === 'system' && mq) {
       mq.addEventListener('change', apply);
       return () => mq.removeEventListener('change', apply);
     }
-  }, [uiTheme]);
+  }, [uiTheme, setAppIsDark]);
+
+  const fallbackReaderTheme = resolveReaderTheme(readerSettings, { appIsDark, amoledDark });
 
   // Sync Lite mode class on <html>
   useEffect(() => {
@@ -153,7 +161,13 @@ export default function App() {
         {activeBookId && (
           <Suspense
             fallback={
-              <div className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--bg)] text-sm text-[var(--muted)]">
+              <div
+                className="fixed inset-0 z-40 flex items-center justify-center text-sm"
+                style={{
+                  backgroundColor: fallbackReaderTheme.bg,
+                  color: fallbackReaderTheme.muted,
+                }}
+              >
                 Opening book…
               </div>
             }
