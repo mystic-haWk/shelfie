@@ -55,7 +55,7 @@ export function SearchView() {
     >
       <header className="sticky top-0 z-20 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6 py-3">
         <div className="mx-auto max-w-3xl">
-          <h1 className="font-book text-[20px] font-semibold text-[var(--ink)] mb-2.5">
+          <h1 className="font-book text-[24px] font-semibold leading-tight text-[var(--ink)] mb-2.5">
             Search
           </h1>
           <div className="relative">

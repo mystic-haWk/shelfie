@@ -200,7 +200,7 @@ export function BookActionSheet({
                     onDelete(book);
                     onClose();
                   }}
-                  className="min-h-[38px] px-3 rounded-lg bg-[var(--danger)] text-white text-xs font-medium"
+                  className="min-h-[38px] px-3 rounded-lg bg-[var(--danger)] text-[var(--accent-ink)] text-xs font-medium"
                 >
                   Delete
                 </button>

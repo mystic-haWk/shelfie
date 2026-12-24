@@ -222,7 +222,7 @@ export function ContentsSheet({
                             }}
                             className="flex-1 min-w-0 text-left"
                           >
-                            <p className="font-book text-sm leading-relaxed text-[var(--ink)] line-clamp-4">
+                            <p className="font-reading text-[14px] text-[var(--ink)] line-clamp-4">
                               {hl.text}
                             </p>
                           </button>

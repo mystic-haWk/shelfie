@@ -448,7 +448,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
           </button>
 
           <div className="min-w-0 flex-1 px-1">
-            <div className="font-book text-[15px] font-semibold truncate">
+            <div className="font-book text-[16px] font-medium truncate">
               {book?.title ?? ''}
             </div>
           </div>
@@ -603,7 +603,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
                 <X size={18} />
               </button>
             </div>
-            <p className="font-book text-xs leading-relaxed text-[var(--muted)] line-clamp-3 mb-3">
+            <p className="font-reading text-[14px] text-[var(--muted)] line-clamp-3 mb-3">
               “{noteComposer.selection.text}”
             </p>
             <div className="flex items-center gap-2 mb-3">
@@ -700,7 +700,7 @@ export function ReaderView({ bookId }: ReaderViewProps) {
                 <Trash2 size={18} />
               </button>
             </div>
-            <p className="font-book text-sm leading-relaxed text-[var(--ink)] line-clamp-4 mb-3">
+            <p className="font-reading text-[14px] text-[var(--ink)] line-clamp-4 mb-3">
               {activeHighlight.text}
             </p>
             <textarea

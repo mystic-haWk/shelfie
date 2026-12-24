@@ -6,12 +6,13 @@ import { useUiStore } from '../store/useUiStore';
 import {
   FONT_STACKS,
   READER_THEMES,
-  type FontFamilyId,
+  READING_FONT_ORDER,
   type ReaderThemeId,
   type TapZonePreset,
   type UiThemeMode,
 } from '../types';
 import { exportBackupJson, importBackupJson } from '../utils/backup';
+import { loadAllReadingFonts } from '../utils/fonts';
 import { formatBytes } from '../utils/format';
 import { clearCoverCache } from './CoverImage';
 
@@ -36,6 +37,7 @@ export function SettingsView() {
 
   useEffect(() => {
     getStorageEstimate().then(setStorageInfo).catch(() => {});
+    loadAllReadingFonts();
   }, []);
 
   const handleExport = async () => {
@@ -105,7 +107,7 @@ export function SettingsView() {
     >
       <header className="sticky top-0 z-20 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6">
         <div className="mx-auto flex h-14 max-w-3xl items-center">
-          <h1 className="font-book text-[20px] font-semibold text-[var(--ink)]">Settings</h1>
+          <h1 className="font-book text-[24px] font-semibold leading-tight text-[var(--ink)]">Settings</h1>
         </div>
       </header>
 
@@ -253,26 +255,35 @@ export function SettingsView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-4">
               <div>
                 <div className="text-xs font-medium text-[var(--muted)] mb-2">Font</div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['serif', 'sans', 'mono'] as FontFamilyId[]).map((id) => {
+                <div className="flex flex-col gap-1.5">
+                  {READING_FONT_ORDER.map((id) => {
                     const active = readerSettings.fontFamily === id;
+                    const entry = FONT_STACKS[id];
                     return (
                       <button
                         key={id}
                         type="button"
                         onClick={() => updateReaderSettings({ fontFamily: id })}
-                        className="min-h-[40px] rounded-lg border text-xs font-medium"
+                        className="min-h-[44px] w-full rounded-xl border px-3.5 flex items-center justify-between text-left"
                         style={{
                           borderColor: active ? 'var(--accent)' : 'var(--hairline)',
                           backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg)',
                           color: active ? 'var(--accent)' : 'var(--ink)',
-                          fontFamily: FONT_STACKS[id].css,
+                          fontFamily: entry.css,
                         }}
                       >
-                        {FONT_STACKS[id].label}
+                        <span className="text-[16px] font-medium leading-none">{entry.label}</span>
+                        {active && (
+                          <span
+                            className="text-[12px] font-normal"
+                            style={{ fontFamily: 'var(--font-ui)' }}
+                          >
+                            Default
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -392,7 +403,7 @@ export function SettingsView() {
                     type="button"
                     disabled={busy}
                     onClick={handleDeleteAll}
-                    className="min-h-[40px] px-4 rounded-lg bg-[var(--danger)] text-white text-xs font-medium"
+                    className="min-h-[40px] px-4 rounded-lg bg-[var(--danger)] text-[var(--accent-ink)] text-xs font-medium"
                   >
                     Delete everything
                   </button>

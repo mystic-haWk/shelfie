@@ -120,7 +120,23 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'shelfie-settings-v1',
       storage: createJSONStorage(() => debouncedStorage),
-      version: 1,
+      version: 2,
+      migrate: (persistedState: unknown) => {
+        const state = (persistedState ?? {}) as Partial<SettingsState>;
+        const legacyFont = state.readerSettings?.fontFamily as string | undefined;
+        const validFonts = new Set([
+          'literata',
+          'source-serif-4',
+          'lora',
+          'atkinson-hyperlegible',
+          'system-sans',
+        ]);
+        if (state.readerSettings && legacyFont && !validFonts.has(legacyFont)) {
+          const mapped = legacyFont === 'serif' ? 'literata' : 'system-sans';
+          state.readerSettings = { ...state.readerSettings, fontFamily: mapped };
+        }
+        return state as SettingsState;
+      },
     }
   )
 );

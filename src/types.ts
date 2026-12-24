@@ -4,7 +4,12 @@ export type UiThemeMode = 'system' | 'light' | 'dark';
 
 export type ReaderThemeId = 'paper' | 'sepia' | 'dusk' | 'night' | 'custom';
 
-export type FontFamilyId = 'serif' | 'sans' | 'mono';
+export type FontFamilyId =
+  | 'literata'
+  | 'source-serif-4'
+  | 'lora'
+  | 'atkinson-hyperlegible'
+  | 'system-sans';
 
 export type FlowMode = 'paginated' | 'scrolled';
 
@@ -212,18 +217,34 @@ export const HIGHLIGHT_COLORS: Record<
   },
 };
 
+export const READING_FONT_ORDER: FontFamilyId[] = [
+  'literata',
+  'source-serif-4',
+  'lora',
+  'atkinson-hyperlegible',
+  'system-sans',
+];
+
 export const FONT_STACKS: Record<FontFamilyId, { label: string; css: string }> = {
-  serif: {
-    label: 'Serif',
-    css: 'Georgia, "Noto Serif", "Times New Roman", serif',
+  literata: {
+    label: 'Literata',
+    css: '"Literata", Georgia, serif',
   },
-  sans: {
-    label: 'Sans',
+  'source-serif-4': {
+    label: 'Source Serif 4',
+    css: '"Source Serif 4", Georgia, serif',
+  },
+  lora: {
+    label: 'Lora',
+    css: '"Lora", Georgia, serif',
+  },
+  'atkinson-hyperlegible': {
+    label: 'Atkinson Hyperlegible',
+    css: '"Atkinson Hyperlegible", system-ui, sans-serif',
+  },
+  'system-sans': {
+    label: 'System Sans',
     css: 'system-ui, -apple-system, Roboto, "Segoe UI", sans-serif',
-  },
-  mono: {
-    label: 'Mono',
-    css: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
   },
 };
 
@@ -231,8 +252,8 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   theme: 'paper',
   customBg: '#FAF7F2',
   customFg: '#1F1B16',
-  fontFamily: 'serif',
-  fontSize: 18,
+  fontFamily: 'literata',
+  fontSize: 16,
   lineHeight: 1.6,
   letterSpacing: 0,
   paragraphSpacing: 0.75,

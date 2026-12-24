@@ -211,7 +211,7 @@ export function flattenFoliateToc(nodes: FoliateTOCNode[] | undefined, level = 0
 
 export function buildFoliateCSS(settings: ReaderSettings): string {
   const theme = resolveReaderTheme(settings);
-  const fontStack = FONT_STACKS[settings.fontFamily].css;
+  const fontStack = (FONT_STACKS[settings.fontFamily] ?? FONT_STACKS.literata).css;
   const textAlign = settings.justify ? 'justify' : 'left';
   const hyphens = settings.hyphenate ? 'auto' : 'manual';
 
@@ -231,11 +231,17 @@ export function buildFoliateCSS(settings: ReaderSettings): string {
       font-size: ${settings.fontSize}px !important;
       line-height: ${settings.lineHeight} !important;
       letter-spacing: ${settings.letterSpacing}em !important;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
     body {
       margin: 0 !important;
       padding: 0 !important;
+    }
+
+    p, li, blockquote, dd, div, span, article, section {
+      font-family: ${fontStack} !important;
     }
 
     p, li, blockquote, dd {
@@ -259,11 +265,13 @@ export function buildFoliateCSS(settings: ReaderSettings): string {
 
     h1, h2, h3, h4, h5, h6 {
       color: ${theme.fg} !important;
+      font-family: ${fontStack} !important;
       line-height: 1.3 !important;
     }
 
     a, a:visited {
-      color: ${theme.isDark ? '#E08A57' : '#B15423'} !important;
+      color: ${theme.isDark ? '#F5F5F2' : '#0D0D0D'} !important;
+      text-decoration: underline;
     }
 
     [align="left"] { text-align: left; }

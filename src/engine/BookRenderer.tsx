@@ -18,6 +18,7 @@ import {
   type TocItem,
 } from '../types';
 import { resolveReaderTheme } from '../utils/format';
+import { loadReadingFont } from '../utils/fonts';
 import {
   buildFoliateCSS,
   flattenFoliateToc,
@@ -639,6 +640,14 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
       } else {
         view.renderer.removeAttribute('animated');
       }
+      loadReadingFont(s.fontFamily);
+      try {
+        for (const content of view.renderer.getContents?.() ?? []) {
+          if (content.doc) loadReadingFont(s.fontFamily, content.doc);
+        }
+      } catch {
+        // Renderer may not have active contents yet
+      }
       view.renderer.setStyles?.(buildFoliateCSS(s));
     }, []);
 
@@ -739,6 +748,8 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
             const detail = (ev as CustomEvent<{ doc: Document; index: number }>).detail;
             const { doc, index } = detail;
             if (!doc) return;
+
+            loadReadingFont(settingsRef.current.fontFamily, doc);
 
             let pointerStartX = 0;
             let pointerStartY = 0;
@@ -917,7 +928,11 @@ const FoliateBookRenderer = forwardRef<BookRendererHandle, BookRendererProps>(
             const gen = view.search({
               query: query.trim(),
               draw: Overlayer?.outline,
-              drawOptions: { color: '#C4622D', width: 2, radius: 3 },
+              drawOptions: {
+                color: resolveReaderTheme(settingsRef.current).isDark ? '#F5F5F2' : '#0D0D0D',
+                width: 2,
+                radius: 3,
+              },
             });
             for await (const result of gen) {
               if (signal.aborted) {

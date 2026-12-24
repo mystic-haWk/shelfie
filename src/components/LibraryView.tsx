@@ -141,10 +141,10 @@ const BookGridTile = memo(function BookGridTile({ book, onOpen, onLongPress }: B
           onClick={handleClick}
           className="min-w-0 flex-1 text-left"
         >
-          <div className="font-book text-[13px] font-semibold leading-snug text-[var(--ink)] line-clamp-2">
+          <div className="font-book text-[14px] font-medium leading-snug text-[var(--ink)] line-clamp-2">
             {book.title}
           </div>
-          <div className="mt-0.5 text-[11px] text-[var(--muted)] truncate">
+          <div className="mt-0.5 text-[12px] text-[var(--muted)] truncate">
             {book.author}
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--muted)] tabular-nums">
@@ -238,10 +238,10 @@ const BookListRow = memo(function BookListRow({ book, onOpen, onLongPress }: Boo
           <CoverImage book={book} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="font-book text-[15px] font-semibold leading-snug text-[var(--ink)] truncate">
+          <div className="font-book text-[16px] font-medium leading-snug text-[var(--ink)] truncate">
             {book.title}
           </div>
-          <div className="mt-0.5 text-xs text-[var(--muted)] truncate">{book.author}</div>
+          <div className="mt-0.5 text-[12px] text-[var(--muted)] truncate">{book.author}</div>
           <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--muted)] tabular-nums">
             <span>{formatLabel(book.format)}</span>
             <span aria-hidden="true">·</span>
@@ -556,7 +556,7 @@ export function LibraryView() {
       {/* Quiet Top Bar */}
       <header className="sticky top-0 z-20 border-b border-[var(--hairline)] bg-[var(--bg)] px-4 sm:px-6 ui-no-select">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4">
-          <h1 className="font-book text-[22px] font-semibold tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0">
+          <h1 className="font-book text-[24px] font-semibold leading-tight text-[var(--ink)] whitespace-nowrap shrink-0">
             Shelfie
           </h1>
           <button
@@ -578,7 +578,7 @@ export function LibraryView() {
             <div className="w-16 h-20 rounded-lg border-2 border-[var(--hairline)] bg-[var(--surface)] flex items-center justify-center mb-5">
               <BookOpen size={28} strokeWidth={1.5} className="text-[var(--accent)]" />
             </div>
-            <h2 className="font-book text-xl font-semibold text-[var(--ink)]">
+            <h2 className="font-book text-[24px] font-semibold leading-tight text-[var(--ink)]">
               Your shelf is quiet
             </h2>
             <p className="mt-2 max-w-xs text-sm leading-relaxed text-[var(--muted)]">
@@ -613,7 +613,7 @@ export function LibraryView() {
                     <CoverImage book={featuredBook} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-book text-lg sm:text-xl font-semibold leading-snug text-[var(--ink)] line-clamp-2">
+                    <div className="font-book text-[20px] font-semibold leading-snug text-[var(--ink)] line-clamp-2">
                       {featuredBook.title}
                     </div>
                     <div className="mt-1 text-xs sm:text-sm text-[var(--muted)] truncate">

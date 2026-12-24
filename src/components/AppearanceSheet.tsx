@@ -3,11 +3,12 @@ import { X } from 'lucide-react';
 import {
   FONT_STACKS,
   READER_THEMES,
-  type FontFamilyId,
+  READING_FONT_ORDER,
   type ReaderSettings,
   type ReaderThemeId,
 } from '../types';
 import { resolveReaderTheme } from '../utils/format';
+import { loadAllReadingFonts } from '../utils/fonts';
 import { registerBackHandler } from '../utils/backHandler';
 import { isWakeLockSupported } from '../utils/wakeLock';
 
@@ -32,6 +33,7 @@ export function AppearanceSheet({
 }: AppearanceSheetProps) {
   useEffect(() => {
     if (!open) return;
+    loadAllReadingFonts();
     return registerBackHandler(() => {
       onClose();
       return true;
@@ -80,7 +82,7 @@ export function AppearanceSheet({
                 backgroundColor: activeTheme.bg,
                 color: activeTheme.fg,
                 borderColor: activeTheme.hairline,
-                fontFamily: FONT_STACKS[settings.fontFamily].css,
+                fontFamily: (FONT_STACKS[settings.fontFamily] ?? FONT_STACKS.literata).css,
                 fontSize: `${Math.min(24, settings.fontSize)}px`,
                 lineHeight: settings.lineHeight,
                 letterSpacing: `${settings.letterSpacing}em`,
@@ -226,23 +228,32 @@ export function AppearanceSheet({
               {/* Font family */}
               <div>
                 <div className="text-xs font-medium text-[var(--muted)] mb-2">Font</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['serif', 'sans', 'mono'] as FontFamilyId[]).map((id) => {
+                <div className="flex flex-col gap-1.5">
+                  {READING_FONT_ORDER.map((id) => {
                     const active = settings.fontFamily === id;
+                    const entry = FONT_STACKS[id];
                     return (
                       <button
                         key={id}
                         type="button"
                         onClick={() => onChange({ fontFamily: id })}
-                        className="min-h-[44px] rounded-xl border text-sm font-medium"
+                        className="min-h-[46px] w-full rounded-xl border px-3.5 flex items-center justify-between text-left"
                         style={{
-                          fontFamily: FONT_STACKS[id].css,
+                          fontFamily: entry.css,
                           borderColor: active ? 'var(--accent)' : 'var(--hairline)',
                           backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg)',
                           color: active ? 'var(--accent)' : 'var(--ink)',
                         }}
                       >
-                        {FONT_STACKS[id].label}
+                        <span className="text-[16px] font-medium leading-none">{entry.label}</span>
+                        {active && (
+                          <span
+                            className="text-[12px] font-normal"
+                            style={{ fontFamily: 'var(--font-ui)' }}
+                          >
+                            Active
+                          </span>
+                        )}
                       </button>
                     );
                   })}

@@ -180,7 +180,7 @@ export function InBookSearchSheet({
                   <div className="text-[11px] font-medium text-[var(--accent)] mb-1">
                     {item.chapterLabel}
                   </div>
-                  <p className="font-book text-sm leading-relaxed text-[var(--ink)] line-clamp-3">
+                  <p className="font-reading text-[14px] text-[var(--ink)] line-clamp-3">
                     {item.excerpt}
                   </p>
                 </button>
