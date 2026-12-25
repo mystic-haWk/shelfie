@@ -6,7 +6,9 @@ Built as a mobile-first web app, with Android packaging via Capacitor.
  
 > **Status:** active development. See [Known limitations](#known-limitations) and [Roadmap](#roadmap).
  
-<!-- Add screenshots here, e.g. ![Library](docs/screenshots/library.png) -->
+| Library | Library2 | Appearance | Dark mode |
+|---|---|---|---|
+| <img src="screenshots/1.png" width="200"> | <img src="screenshots/2.png" width="200"> | <img src="screenshots/appearance.png" width="200"> | <img src="screenshots/dark-mode.png" width="200"> |
 <!-- Only use books you have the right to display (public-domain titles are a good choice). -->
  
 ## Features
